@@ -1,11 +1,11 @@
-"""Folha de estilo da interface: neutra, suave e sem cores gritantes."""
+"""Visual do MODO: minimalista, silencioso e contemporâneo."""
 
 STYLE = """
 * { font-size: 13px; color: #2b2a27; }
 QMainWindow, #container { background: #f5f3ee; }
 
 #focusBar { background: #f5f3ee; border-bottom: 1px solid #e4e0d6; }
-#focusLabel { color: #5e5b54; font-size: 13px; }
+#focusLabel { color: #5e5b54; font-size: 13px; letter-spacing: 0.5px; }
 #focusEnd { border: none; color: #8a877f; padding: 2px 8px; background: transparent; }
 #focusEnd:hover { color: #2b2a27; }
 
@@ -39,6 +39,7 @@ QPushButton:checked { background: #ebe7dd; border-color: #c9c4b8; }
 QDialog { background: #fffdf9; }
 QDialog QLineEdit { border: 1px solid #d9d4c8; border-radius: 8px; padding: 9px 10px; font-size: 15px;
                     background: #ffffff; }
+#eyebrow { color: #5f7a61; font-size: 11px; letter-spacing: 3px; }
 #dialogTitle { font-size: 20px; font-family: Georgia, "Times New Roman", serif; }
 #muted { color: #8a877f; }
 #error { color: #a33b2d; }

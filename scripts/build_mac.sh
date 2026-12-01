@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gera o Foco para macOS: dist/Foco.app e dist/Foco-macos.dmg
+# Gera o MODO para macOS: dist/MODO.app e dist/MODO-macos.dmg
 # O app gerado roda na mesma arquitetura do Mac que o gerou (Apple Silicon ou Intel).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,17 +19,17 @@ echo "[3/5] Rodando testes..."
 python -m unittest
 
 echo "[4/5] Gerando o aplicativo..."
-pyinstaller --noconfirm --clean foco.spec
+pyinstaller --noconfirm --clean modo.spec
 
 echo "[5/5] Criando o .dmg..."
 STAGE="$(mktemp -d)"
-cp -R dist/Foco.app "$STAGE/"
+cp -R dist/MODO.app "$STAGE/"
 ln -s /Applications "$STAGE/Aplicativos"
-rm -f dist/Foco-macos.dmg
-hdiutil create -volname "Foco" -srcfolder "$STAGE" -ov -format UDZO dist/Foco-macos.dmg >/dev/null
+rm -f dist/MODO-macos.dmg
+hdiutil create -volname "MODO" -srcfolder "$STAGE" -ov -format UDZO dist/MODO-macos.dmg >/dev/null
 rm -rf "$STAGE"
 
 echo
 echo "Pronto!"
-echo "  Aplicativo: dist/Foco.app"
-echo "  Instalador: dist/Foco-macos.dmg ($(uname -m))"
+echo "  Aplicativo: dist/MODO.app"
+echo "  Instalador: dist/MODO-macos.dmg ($(uname -m))"

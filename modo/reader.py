@@ -3,7 +3,7 @@
 READER_JS = r"""
 (() => {
   const root = document.documentElement;
-  if (root.dataset.focoReader === "1") { location.reload(); return "off"; }
+  if (root.dataset.modoReader === "1") { location.reload(); return "off"; }
 
   const score = (el) => {
     let s = 0;
@@ -36,22 +36,22 @@ READER_JS = r"""
   style.textContent = `
     body { margin:0; background:${dark ? "#1c1b19" : "#f7f4ec"}; color:${dark ? "#e8e5de" : "#2b2a27"};
            font: 20px/1.75 Georgia, "Times New Roman", serif; }
-    .foco-reader { max-width: 680px; margin: 0 auto; padding: 64px 24px 120px; }
-    .foco-reader h1 { font-size: 36px; line-height: 1.25; margin: 0 0 32px; }
+    .modo-reader { max-width: 680px; margin: 0 auto; padding: 64px 24px 120px; }
+    .modo-reader h1 { font-size: 36px; line-height: 1.25; margin: 0 0 32px; }
     img, video, figure { max-width: 100%; height: auto; }
     a { color: inherit; }
     pre, code { font-size: 15px; white-space: pre-wrap; }`;
   document.head.appendChild(style);
   document.body.innerHTML = "";
   const wrap = document.createElement("div");
-  wrap.className = "foco-reader";
+  wrap.className = "modo-reader";
   const h = document.createElement("h1");
   h.textContent = title;
   wrap.appendChild(h);
   clone.querySelectorAll("h1").forEach((n, i) => { if (i === 0 && n.innerText === title) n.remove(); });
   wrap.appendChild(clone);
   document.body.appendChild(wrap);
-  root.dataset.focoReader = "1";
+  root.dataset.modoReader = "1";
   scrollTo(0, 0);
   return "on";
 })();

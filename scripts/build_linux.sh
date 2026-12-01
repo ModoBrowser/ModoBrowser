@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gera o Foco para Linux: dist/Foco/Foco e dist/Foco-linux.tar.gz
+# Gera o MODO para Linux: dist/MODO/MODO e dist/MODO-linux.tar.gz
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,16 +18,16 @@ echo "[3/5] Rodando testes..."
 python -m unittest
 
 echo "[4/5] Gerando o executável..."
-pyinstaller --noconfirm --clean foco.spec
+pyinstaller --noconfirm --clean modo.spec
 
 echo "[5/5] Montando o pacote..."
-cp foco/assets/icon.png dist/Foco/foco.png
-cp packaging/linux/foco.desktop dist/Foco/foco.desktop
-cp packaging/linux/instalar.sh dist/Foco/instalar.sh
-chmod +x dist/Foco/instalar.sh dist/Foco/Foco
-tar -czf dist/Foco-linux.tar.gz -C dist Foco
+cp modo/assets/icon.png dist/MODO/modo.png
+cp packaging/linux/modo.desktop dist/MODO/modo.desktop
+cp packaging/linux/instalar.sh dist/MODO/instalar.sh
+chmod +x dist/MODO/instalar.sh dist/MODO/MODO
+tar -czf dist/MODO-linux.tar.gz -C dist MODO
 
 echo
 echo "Pronto!"
-echo "  Programa: dist/Foco/Foco"
-echo "  Pacote:   dist/Foco-linux.tar.gz"
+echo "  Programa: dist/MODO/MODO"
+echo "  Pacote:   dist/MODO-linux.tar.gz"

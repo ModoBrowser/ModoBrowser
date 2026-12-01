@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from datetime import datetime
 
-from foco.config import Store
-from foco.pages import block_html, new_tab_html
-from foco.session import FocusSession
-from foco.util import fmt_clock, fmt_duration, host_of, is_listed, normalize, to_url
+from modo.config import Store
+from modo.pages import block_html, new_tab_html
+from modo.session import FocusSession
+from modo.util import fmt_clock, fmt_duration, host_of, is_listed, normalize, to_url
 
 SEARCH = "https://www.google.com/search?q="
 DISTRACOES = ["youtube.com", "www.reddit.com"]
@@ -94,6 +94,7 @@ class TestPaginas(unittest.TestCase):
     def test_escapa_html(self):
         html = block_html("youtube.com", "https://youtube.com/?a=1&b=2", "<b>x</b>", "10:00", 5)
         self.assertIn("&lt;b&gt;x&lt;/b&gt;", html)
+        self.assertIn("MODO não controla", html)
         self.assertIn("url=https%3A%2F%2Fyoutube.com%2F%3Fa%3D1%26b%3D2", html)
 
     def test_nova_aba(self):
@@ -102,6 +103,7 @@ class TestPaginas(unittest.TestCase):
         self.assertIn("Bom dia", html)
         self.assertIn("Artigo", html)
         self.assertIn("/acao/sessao", html)
+        self.assertIn("Enter your focus mode.", html)
         html = new_tab_html("Relatório", "12:00", [], now=datetime(2026, 1, 1, 21, 0))
         self.assertIn("Boa noite", html)
         self.assertNotIn("/acao/sessao", html)

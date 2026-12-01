@@ -1,4 +1,4 @@
-# Gera o Foco para Windows, macOS e Linux nos servidores do GitHub.
+# Gera o MODO para Windows, macOS e Linux nos servidores do GitHub.
 # Roda ao clicar em "Run workflow" na aba Actions ou ao publicar uma tag (ex.: v0.1.0).
 # Com tag, os arquivos também viram uma Release para download.
 name: Gerar executáveis
@@ -15,6 +15,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -41,12 +42,12 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Foco-${{ runner.os }}
+          name: MODO-${{ runner.os }}
           path: |
-            dist/Foco-windows.zip
-            dist/Foco-Setup-windows.exe
-            dist/Foco-macos.dmg
-            dist/Foco-linux.tar.gz
+            dist/MODO-windows.zip
+            dist/MODO-Setup-windows.exe
+            dist/MODO-macos.dmg
+            dist/MODO-linux.tar.gz
           if-no-files-found: error
 
   release:

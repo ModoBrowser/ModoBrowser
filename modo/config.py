@@ -1,4 +1,4 @@
-"""Configurações e dados salvos em ~/.foco (ou na pasta de FOCO_HOME)."""
+"""Configurações e dados salvos em ~/.modo (ou na pasta de MODO_HOME)."""
 
 import json
 import os
@@ -26,7 +26,7 @@ DEFAULTS = {
 
 
 def default_dir() -> Path:
-    return Path(os.environ.get("FOCO_HOME", Path.home() / ".foco"))
+    return Path(os.environ.get("MODO_HOME", Path.home() / ".modo"))
 
 
 class Store:

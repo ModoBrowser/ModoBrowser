@@ -1,20 +1,20 @@
-# Receita do PyInstaller para gerar o Foco no Windows, no macOS e no Linux.
-# Uso: pyinstaller --noconfirm --clean foco.spec
+# Receita do PyInstaller para gerar o MODO no Windows, no macOS e no Linux.
+# Uso: pyinstaller --noconfirm --clean modo.spec
 import sys
 
 sys.path.insert(0, SPECPATH)  # SPECPATH: pasta deste arquivo, definida pelo PyInstaller
-from foco import __version__
+from modo import __version__
 
 if sys.platform == "win32":
-    ICON = "foco/assets/icon.ico"
+    ICON = "modo/assets/icon.ico"
 elif sys.platform == "darwin":
-    ICON = "foco/assets/icon.icns"
+    ICON = "modo/assets/icon.icns"
 else:
-    ICON = "foco/assets/icon.png"
+    ICON = "modo/assets/icon.png"
 
 a = Analysis(
     ["main.py"],
-    datas=[("foco/assets", "foco/assets")],
+    datas=[("modo/assets", "modo/assets")],
     excludes=["tkinter"],
 )
 pyz = PYZ(a.pure)
@@ -24,23 +24,23 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,  # modo pasta: abre mais rápido e funciona melhor com o QtWebEngine
-    name="Foco",
+    name="MODO",
     console=False,
     icon=ICON,
     upx=False,
 )
 
-coll = COLLECT(exe, a.binaries, a.datas, name="Foco", upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name="MODO", upx=False)
 
 if sys.platform == "darwin":
     app = BUNDLE(
         coll,
-        name="Foco.app",
+        name="MODO.app",
         icon=ICON,
-        bundle_identifier="app.foco.navegador",
+        bundle_identifier="app.modo.navegador",
         info_plist={
-            "CFBundleName": "Foco",
-            "CFBundleDisplayName": "Foco",
+            "CFBundleName": "MODO",
+            "CFBundleDisplayName": "MODO",
             "CFBundleShortVersionString": __version__,
             "CFBundleVersion": __version__,
             "NSHighResolutionCapable": True,

@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
     QListWidgetItem, QPushButton, QToolButton, QVBoxLayout, QWidget,
 )
 
+from . import PRINCIPIO
 from .util import fmt_duration, normalize
 
 Entry = tuple[str, str, Callable[[], None]]  # (texto, dica à direita, ação)
@@ -79,7 +80,7 @@ class Sidebar(QFrame):
 
         self.session_btn = QPushButton(objectName="primary")
         self.session_btn.clicked.connect(win.toggle_session)
-        hint = QLabel("Ctrl+K comandos · Ctrl+B fixar", objectName="sideHint")
+        hint = QLabel("MODO · Ctrl+K comandos · Ctrl+B fixar", objectName="sideHint")
 
         lay.addWidget(self.tabs_title)
         lay.addWidget(self.tabs, 3)
@@ -118,7 +119,7 @@ class Sidebar(QFrame):
             item.setData(Qt.ItemDataRole.UserRole, entry["url"])
             self.read_later.addItem(item)
 
-        self.session_btn.setText("Encerrar sessão de foco" if win.session else "Começar sessão de foco")
+        self.session_btn.setText("Sair do modo foco" if win.session else "Entrar no modo foco")
 
     def _tab_clicked(self, item: QListWidgetItem) -> None:
         idx = item.data(Qt.ItemDataRole.UserRole)
@@ -215,13 +216,14 @@ class SessionDialog(QDialog):
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)
-        self.setWindowTitle("Sessão de foco")
+        self.setWindowTitle("MODO · Enter")
         self.setMinimumWidth(420)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(28, 24, 28, 24)
         lay.setSpacing(10)
 
-        lay.addWidget(QLabel("No que você quer focar?", objectName="dialogTitle"))
+        lay.addWidget(QLabel("ENTER", objectName="eyebrow"))
+        lay.addWidget(QLabel("Qual é a sua intenção agora?", objectName="dialogTitle"))
         self.intention = QLineEdit(placeholderText="Terminar o relatório")
         self.intention.textChanged.connect(lambda _: self.error.setText(""))
         lay.addWidget(self.intention)
@@ -244,7 +246,7 @@ class SessionDialog(QDialog):
         buttons = QHBoxLayout()
         cancel = QPushButton("Cancelar")
         cancel.clicked.connect(self.reject)
-        start = QPushButton("Começar", objectName="primary")
+        start = QPushButton("Entrar", objectName="primary")
         start.setDefault(True)
         start.clicked.connect(self._accept)
         buttons.addStretch()
@@ -268,13 +270,14 @@ class SummaryDialog(QDialog):
 
     def __init__(self, parent: QWidget, s: dict):
         super().__init__(parent)
-        self.setWindowTitle("Resumo da sessão")
+        self.setWindowTitle("MODO · Reflect")
         self.setMinimumWidth(440)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(28, 24, 28, 24)
         lay.setSpacing(8)
 
         title = "Sessão concluída" if s["completa"] else "Sessão encerrada"
+        lay.addWidget(QLabel("REFLECT", objectName="eyebrow"))
         lay.addWidget(QLabel(title, objectName="dialogTitle"))
         lay.addWidget(QLabel(
             f"“{escape(s['intencao'])}” · {fmt_duration(s['duracao_s'])} de {s['planejado_min']} min",
@@ -308,3 +311,6 @@ class SummaryDialog(QDialog):
         lay.addSpacing(8)
         lay.addWidget(close)
         lay.addWidget(QLabel(datetime.now().strftime("Encerrada às %H:%M"), objectName="muted"))
+        principle = QLabel(PRINCIPIO, objectName="muted")
+        principle.setWordWrap(True)
+        lay.addWidget(principle)

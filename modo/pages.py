@@ -4,7 +4,9 @@ from datetime import datetime
 from html import escape
 from urllib.parse import quote
 
-INTERNAL = "https://foco.local"
+from . import PRINCIPIO, TAGLINE
+
+INTERNAL = "https://modo.local"
 
 _CSS = """
 :root { color-scheme: light dark; --bg:#f5f3ee; --fg:#2b2a27; --muted:#8a877f;
@@ -31,6 +33,10 @@ a { color:inherit; }
 .list a:hover { background:var(--line); }
 .label { font-size:13px; color:var(--muted); text-align:left; margin:32px 0 0 4px; }
 kbd { border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:13px; }
+.brand { font-size:13px; letter-spacing:.32em; color:var(--muted); margin-bottom:40px; }
+.brand b { color:var(--fg); font-weight:600; }
+.eyebrow { font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); margin-bottom:14px; }
+.principle { font-size:13px; color:var(--muted); margin-top:48px; }
 .pill { display:inline-block; border:1px solid var(--line); border-radius:999px;
         padding:4px 14px; font-size:14px; color:var(--muted); margin-bottom:28px; }
 """
@@ -54,7 +60,7 @@ def new_tab_html(intention: str | None, remaining: str | None, read_later: list[
         action = ""
     else:
         top = ""
-        action = f'<a class="btn primary" href="{INTERNAL}/acao/sessao">Começar uma sessão de foco</a>'
+        action = f'<a class="btn primary" href="{INTERNAL}/acao/sessao">Entrar no modo foco</a>'
 
     items = ""
     if read_later:
@@ -67,6 +73,7 @@ def new_tab_html(intention: str | None, remaining: str | None, read_later: list[
 
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <title>Nova aba</title><style>{_CSS}</style></head><body><main>
+<div class="brand"><b>MODO</b> &nbsp;·&nbsp; {escape(TAGLINE)}</div>
 {top}
 <h1>{_greeting(now.hour)}.</h1>
 <p>{now.strftime('%H:%M')} · Aperte <kbd>Ctrl</kbd> <kbd>K</kbd> para abrir um site ou um comando.</p>
@@ -79,9 +86,11 @@ def block_html(host: str, target_url: str, intention: str, remaining: str, allow
     q = quote(target_url, safe="")
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <title>Uma pausa</title><style>{_CSS}</style></head><body><main>
+<div class="eyebrow">Focus</div>
 <h1>{escape(host)} ajuda em “{escape(intention)}”?</h1>
 <p>Faltam {escape(remaining)} da sua sessão.</p>
 <a class="btn primary" href="{INTERNAL}/acao/voltar">Voltar ao foco</a><br>
 <a class="btn" href="{INTERNAL}/acao/depois?url={q}">Guardar para depois</a><br>
 <a class="btn quiet" href="{INTERNAL}/acao/permitir?url={q}">Abrir por {allow_minutes} minutos</a>
+<div class="principle">{escape(PRINCIPIO)}</div>
 </main></body></html>"""

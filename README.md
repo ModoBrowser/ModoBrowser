@@ -1,6 +1,16 @@
-# Foco
+# MODO
 
-Um navegador feito para fazer **uma coisa de cada vez**. A interface fica escondida, as distrações ganham um atrito gentil e cada sessão termina com um resumo honesto de onde o tempo foi.
+**Enter your focus mode.**
+
+Um navegador para fazer uma coisa de cada vez. Minimalista, inteligente, silencioso e contemporâneo.
+
+> MODO não controla o que você faz. Ajuda você a escolher como quer usar seu tempo.
+
+**Menos distrações, mais intenção.** O MODO gira em torno de três momentos:
+
+1. **Enter**: você entra em uma sessão com uma intenção clara.
+2. **Focus**: navega com uma interface discreta. As distrações encontram um atrito gentil, nunca uma proibição.
+3. **Reflect**: termina com um resumo honesto de como o tempo foi usado.
 
 Feito em Python com PyQt6. O motor por baixo é o Chromium, via QtWebEngine.
 
@@ -9,7 +19,7 @@ Feito em Python com PyQt6. O motor por baixo é o Chromium, via QtWebEngine.
 Você precisa do Python 3.10 ou mais novo.
 
 ```bash
-cd foco-navegador
+cd navegador
 python -m venv .venv
 
 # Windows
@@ -39,9 +49,9 @@ Você não precisa ter os três computadores.
 2. Envie esta pasta para o repositório. Pelo site, use "Add file → Upload files" e arraste o conteúdo da pasta, incluindo a pasta `.github`.
 3. Abra a aba **Actions**, escolha **Gerar executáveis** e clique em **Run workflow**.
 4. Depois de uns 10 a 15 minutos, abra a execução concluída. Em **Artifacts** estarão:
-   - `Foco-Windows`: `Foco-Setup-windows.exe` (instalador) e `Foco-windows.zip` (versão portátil)
-   - `Foco-macOS`: `Foco-macos.dmg` (Macs com Apple Silicon: M1, M2, M3, M4…)
-   - `Foco-Linux`: `Foco-linux.tar.gz`
+   - `MODO-Windows`: `MODO-Setup-windows.exe` (instalador) e `MODO-windows.zip` (versão portátil)
+   - `MODO-macOS`: `MODO-macos.dmg` (Macs com Apple Silicon: M1, M2, M3, M4…)
+   - `MODO-Linux`: `MODO-linux.tar.gz`
 
 Para publicar uma versão com página de download, crie uma tag começando com `v` (por exemplo `v0.1.0`). Os arquivos aparecem em **Releases**.
 
@@ -51,17 +61,17 @@ Precisa do Python 3.10 ou mais novo instalado.
 
 | Sistema | Comando (na pasta do projeto) | Resultado em `dist/` |
 |---|---|---|
-| Windows | `scripts\build_windows.bat` | `Foco\Foco.exe`, `Foco-windows.zip` e, com o [Inno Setup](https://jrsoftware.org/isdl.php) instalado, `Foco-Setup-windows.exe` |
-| macOS | `bash scripts/build_mac.sh` | `Foco.app` e `Foco-macos.dmg` |
-| Linux | `bash scripts/build_linux.sh` | `Foco/Foco` e `Foco-linux.tar.gz` |
+| Windows | `scripts\build_windows.bat` | `MODO\MODO.exe`, `MODO-windows.zip` e, com o [Inno Setup](https://jrsoftware.org/isdl.php) instalado, `MODO-Setup-windows.exe` |
+| macOS | `bash scripts/build_mac.sh` | `MODO.app` e `MODO-macos.dmg` |
+| Linux | `bash scripts/build_linux.sh` | `MODO/MODO` e `MODO-linux.tar.gz` |
 
 O script do Mac gera um app para a arquitetura do Mac em que rodou. Para Macs Intel, gere num Mac Intel.
 
 ### Instalar em cada sistema
 
-- **Windows**: rode `Foco-Setup-windows.exe`. Como o app não tem assinatura digital paga, o SmartScreen pode avisar: clique em **Mais informações → Executar assim mesmo**.
-- **macOS**: abra o `.dmg` e arraste o Foco para Aplicativos. Na primeira vez, clique com o botão direito no app e escolha **Abrir**. Se aparecer "o app está danificado", rode no Terminal: `xattr -cr /Applications/Foco.app`.
-- **Linux**: extraia o `.tar.gz` e rode `./Foco/instalar.sh`. O Foco aparece no menu de aplicativos e também pode ser aberto com o comando `foco`. Em algumas distribuições é preciso instalar `libxcb-cursor0` (`sudo apt install libxcb-cursor0`).
+- **Windows**: rode `MODO-Setup-windows.exe`. Como o app não tem assinatura digital paga, o SmartScreen pode avisar: clique em **Mais informações → Executar assim mesmo**.
+- **macOS**: abra o `.dmg` e arraste o MODO para Aplicativos. Na primeira vez, clique com o botão direito no app e escolha **Abrir**. Se aparecer "o app está danificado", rode no Terminal: `xattr -cr /Applications/MODO.app`.
+- **Linux**: extraia o `.tar.gz` e rode `./MODO/instalar.sh`. O MODO aparece no menu de aplicativos e também pode ser aberto com o comando `modo`. Em algumas distribuições é preciso instalar `libxcb-cursor0` (`sudo apt install libxcb-cursor0`).
 
 ## Como usar
 
@@ -73,7 +83,7 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 | `Ctrl+L` | Barra de comandos já preenchida com o endereço atual |
 | Mouse na borda esquerda | Mostra as abas e a fila "Ler depois" |
 | `Ctrl+B` | Fixa ou esconde a barra lateral |
-| `Ctrl+Shift+F` | Começa ou encerra uma sessão de foco |
+| `Ctrl+Shift+F` | Entra ou sai do modo foco |
 | `Ctrl+D` | Guarda a página atual em "Ler depois" |
 | `Alt+R` | Modo leitura (aperte de novo para sair) |
 | `Ctrl+T` / `Ctrl+W` | Nova aba / fechar aba |
@@ -83,42 +93,42 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 | `F11` | Tela cheia |
 | `Esc` | Fecha a barra de comandos ou a lateral; senão, para o carregamento |
 
-### Sessão de foco
+### Uma sessão: Enter, Focus, Reflect
 
-1. Escreva sua intenção ("terminar o relatório") e escolha 25, 50 ou 90 minutos.
-2. A intenção e o cronômetro ficam numa faixa discreta no topo.
+1. **Enter**: escreva sua intenção ("terminar o relatório") e escolha 25, 50 ou 90 minutos.
+2. **Focus**: a intenção e o cronômetro ficam numa faixa discreta no topo.
 3. Ao abrir um site da lista de distrações, aparece uma tela calma com três opções: voltar ao foco, guardar para depois ou liberar por 5 minutos.
 4. Notificações de sites ficam guardadas e aparecem só no resumo.
-5. No fim, um resumo mostra o tempo em cada site e quantas distrações você evitou.
+5. **Reflect**: no fim, um resumo mostra o tempo em cada site e quantas distrações você evitou.
 
-### Outras regras do Foco
+### Outras regras do MODO
 
 - **Limite de abas** (5 por padrão). Links que um site tenta abrir em nova aba quando o limite já foi atingido vão direto para "Ler depois".
 - **Arquivamento automático**: abas sem uso por 6 horas vão para "Ler depois" e fecham sozinhas.
 
 ## Configuração
 
-Na primeira execução é criada a pasta `~/.foco` (no Windows, `C:\Users\<você>\.foco`) com:
+Na primeira execução é criada a pasta `~/.modo` (no Windows, `C:\Users\<você>\.modo`) com:
 
 - `config.json`: buscador, limite de abas, horas até arquivar, minutos de liberação e a lista de distrações
 - `ler_depois.json`: sua fila de leitura
 - `sessoes.json`: histórico das sessões de foco
 
-Pela barra de comandos, "Abrir configurações" abre o `config.json`. Reinicie o Foco depois de editar. Para guardar os dados em outro lugar, defina a variável de ambiente `FOCO_HOME`.
+Pela barra de comandos, "Abrir configurações" abre o `config.json`. Reinicie o MODO depois de editar. Para guardar os dados em outro lugar, defina a variável de ambiente `MODO_HOME`.
 
 ## Estrutura do código
 
 ```
 main.py              ponto de entrada
-foco.spec            receita do PyInstaller (os três sistemas)
+modo.spec            receita do PyInstaller (os três sistemas)
 scripts/             scripts de geração para Windows, macOS e Linux
 packaging/           instalador do Windows (Inno Setup) e atalho do Linux
 .github/workflows/   automação que gera os três executáveis no GitHub
-foco/
+modo/
   window.py          janela principal: abas, navegação, bloqueio, sessão, atalhos
   widgets.py         barra lateral, barra de comandos, aviso, diálogos
   session.py         lógica da sessão de foco (sem Qt)
-  config.py          leitura e gravação dos arquivos em ~/.foco
+  config.py          leitura e gravação dos arquivos em ~/.modo
   pages.py           HTML da nova aba e da tela de pausa
   reader.py          script do modo leitura
   util.py            funções de endereço, domínio e formatação
@@ -128,7 +138,7 @@ tests/
   test_logica.py     testes da parte sem Qt
 ```
 
-As páginas internas usam links `https://foco.local/acao/...`. Esses links nunca saem para a internet: `FocoPage.acceptNavigationRequest` os intercepta e chama `MainWindow.handle_action`.
+As páginas internas usam links `https://modo.local/acao/...`. Esses links nunca saem para a internet: `ModoPage.acceptNavigationRequest` os intercepta e chama `MainWindow.handle_action`.
 
 ## Próximos passos sugeridos
 
@@ -142,5 +152,5 @@ As páginas internas usam links `https://foco.local/acao/...`. Esses links nunca
 ## Problemas comuns
 
 - **Linux, a tela fica em branco ou o app fecha ao abrir**: tente `QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu" python main.py`.
-- **Linux, o executável não abre (erro de sandbox, comum no Ubuntu 24.04 ou mais novo)**: rode `QTWEBENGINE_DISABLE_SANDBOX=1 foco`. Isso desliga uma camada de isolamento do motor, então use só se precisar.
-- **Windows, antivírus bloqueia o Foco.exe**: executáveis do PyInstaller sem assinatura às vezes dão falso positivo. Use o instalador ou adicione uma exceção.
+- **Linux, o executável não abre (erro de sandbox, comum no Ubuntu 24.04 ou mais novo)**: rode `QTWEBENGINE_DISABLE_SANDBOX=1 modo`. Isso desliga uma camada de isolamento do motor, então use só se precisar.
+- **Windows, antivírus bloqueia o MODO.exe**: executáveis do PyInstaller sem assinatura às vezes dão falso positivo. Use o instalador ou adicione uma exceção.

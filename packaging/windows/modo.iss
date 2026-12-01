@@ -1,14 +1,14 @@
-; Instalador do Foco para Windows (Inno Setup 6.3 ou mais novo).
-; Rode depois do PyInstaller: iscc packaging\windows\foco.iss
+; Instalador do MODO para Windows (Inno Setup 6.3 ou mais novo).
+; Rode depois do PyInstaller: iscc packaging\windows\modo.iss
 
-#define AppName "Foco"
+#define AppName "MODO"
 #define AppVersion "0.1.0"
 
 [Setup]
 AppId={{8C1F4E2A-5B7D-4C39-9E61-2F0A3D7B9C15}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Foco
+AppPublisher=MODO
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -17,9 +17,9 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\..\dist
-OutputBaseFilename=Foco-Setup-windows
-SetupIconFile=..\..\foco\assets\icon.ico
-UninstallDisplayIcon={app}\Foco.exe
+OutputBaseFilename=MODO-Setup-windows
+SetupIconFile=..\..\modo\assets\icon.ico
+UninstallDisplayIcon={app}\MODO.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -31,11 +31,11 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "..\..\dist\Foco\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\dist\MODO\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\Foco.exe"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Foco.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\MODO.exe"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\MODO.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Foco.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\MODO.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent

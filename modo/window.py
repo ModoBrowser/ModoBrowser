@@ -1,4 +1,4 @@
-"""Janela principal do Foco."""
+"""Janela principal do MODO."""
 
 import time
 
@@ -18,7 +18,7 @@ from .session import FocusSession
 from .util import fmt_clock, host_of, to_url
 from .widgets import CommandPalette, SessionDialog, Sidebar, SummaryDialog, Toast, filter_entries
 
-INTERNAL_HOST = "foco.local"
+INTERNAL_HOST = "modo.local"
 
 PERMISSION_NAMES = {
     "Geolocation": "sua localização",
@@ -34,7 +34,7 @@ PERMISSION_NAMES = {
 # ---------------------------------------------------------------------------
 # Página: intercepta navegação para bloquear distrações e tratar ações internas
 # ---------------------------------------------------------------------------
-class FocoPage(QWebEnginePage):
+class ModoPage(QWebEnginePage):
     def __init__(self, profile: QWebEngineProfile, win: "MainWindow", parent=None):
         super().__init__(profile, parent)
         self.win = win
@@ -73,7 +73,7 @@ class _LinkCatcher(QWebEnginePage):
 
 
 class Tab:
-    def __init__(self, view: QWebEngineView, page: FocoPage):
+    def __init__(self, view: QWebEngineView, page: ModoPage):
         self.view = view
         self.page = page
         self.last_active = time.time()
@@ -92,7 +92,7 @@ class Tab:
 class MainWindow(QMainWindow):
     def __init__(self, start_url: str | None = None):
         super().__init__()
-        self.setWindowTitle("Foco")
+        self.setWindowTitle("MODO")
         self.store = Store()
         self.session: FocusSession | None = None
         self.tabs: list[Tab] = []
@@ -100,7 +100,7 @@ class MainWindow(QMainWindow):
 
         # O perfil pertence ao aplicativo, para ser destruído depois das páginas.
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.profile = QWebEngineProfile("foco", QApplication.instance())
+        self.profile = QWebEngineProfile("modo", QApplication.instance())
         try:
             self.profile.setNotificationPresenter(self._present_notification)
         except AttributeError:
@@ -118,7 +118,7 @@ class MainWindow(QMainWindow):
         bar = QHBoxLayout(self.focus_bar)
         bar.setContentsMargins(12, 0, 8, 0)
         self.focus_label = QLabel(objectName="focusLabel")
-        end_btn = QToolButton(text="Encerrar", objectName="focusEnd")
+        end_btn = QToolButton(text="Sair do modo foco", objectName="focusEnd")
         end_btn.clicked.connect(lambda: self.end_session())
         bar.addStretch()
         bar.addWidget(self.focus_label)
@@ -199,7 +199,7 @@ class MainWindow(QMainWindow):
                 f"Limite de {self.max_tabs()} abas. Feche uma ou guarde para depois (Ctrl+D).")
             return None
         view = QWebEngineView()
-        page = FocoPage(self.profile, self, view)
+        page = ModoPage(self.profile, self, view)
         view.setPage(page)
         tab = Tab(view, page)
         self.tabs.append(tab)
@@ -224,7 +224,7 @@ class MainWindow(QMainWindow):
     def switch_to(self, tab: Tab) -> None:
         self.stack.setCurrentWidget(tab.view)
         tab.last_active = time.time()
-        self.setWindowTitle(f"{tab.title()} · Foco")
+        self.setWindowTitle(f"{tab.title()} · MODO")
         tab.view.setFocus()
         self.sidebar.refresh()
 
@@ -276,7 +276,7 @@ class MainWindow(QMainWindow):
 
     def _on_title_changed(self, tab: Tab) -> None:
         if tab is self.current_tab():
-            self.setWindowTitle(f"{tab.title()} · Foco")
+            self.setWindowTitle(f"{tab.title()} · MODO")
         if self.sidebar.isVisible():
             self.sidebar.refresh()
 
@@ -345,9 +345,9 @@ class MainWindow(QMainWindow):
                 "Não encontrei um texto principal nesta página."))
 
     # ------------------------------------------------------------------
-    # Ações das páginas internas (links https://foco.local/acao/...)
+    # Ações das páginas internas (links https://modo.local/acao/...)
     # ------------------------------------------------------------------
-    def handle_action(self, page: FocoPage, url: QUrl) -> None:
+    def handle_action(self, page: ModoPage, url: QUrl) -> None:
         action = url.path().rsplit("/", 1)[-1]
         target = QUrlQuery(url).queryItemValue("url", QUrl.ComponentFormattingOption.FullyDecoded)
 
@@ -370,7 +370,7 @@ class MainWindow(QMainWindow):
         elif action == "sessao":
             self.start_session()
 
-    def _go_back_to_focus(self, page: FocoPage) -> None:
+    def _go_back_to_focus(self, page: ModoPage) -> None:
         last = page.last_good_url
         if last and not self.should_block(host_of(last.toString())):
             page.setUrl(last)
@@ -400,7 +400,7 @@ class MainWindow(QMainWindow):
         for tab in self.tabs:
             if tab.is_internal():
                 self.show_new_tab(tab.page)
-        self.toast.show_message(f"Sessão de {minutes} min começou. Bom trabalho.")
+        self.toast.show_message(f"Modo foco ativado por {minutes} min. Bom trabalho.")
 
     def end_session(self) -> None:
         if not self.session:
@@ -415,7 +415,7 @@ class MainWindow(QMainWindow):
     def should_block(self, host: str) -> bool:
         return bool(self.session) and self.session.should_block(host, self.store.config["distracoes"])
 
-    def show_block(self, page: FocoPage, host: str, target: str) -> None:
+    def show_block(self, page: ModoPage, host: str, target: str) -> None:
         if not self.session:
             page.setUrl(QUrl(target))
             return
@@ -427,7 +427,8 @@ class MainWindow(QMainWindow):
 
     def _update_focus_bar(self) -> None:
         if self.session:
-            self.focus_label.setText(f"◎  {self.session.intention}   ·   {fmt_clock(self.session.remaining())}")
+            self.focus_label.setText(
+                f"FOCUS   ·   {self.session.intention}   ·   {fmt_clock(self.session.remaining())}")
 
     def _tick(self) -> None:
         if not self.session:
@@ -526,7 +527,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     def _palette_entries(self, text: str):
         t = text.strip()
-        session_label = "Encerrar sessão de foco" if self.session else "Começar sessão de foco"
+        session_label = "Sair do modo foco" if self.session else "Entrar no modo foco"
         commands = [
             ("Nova aba", "Ctrl+T", lambda: self.new_tab()),
             ("Fechar aba", "Ctrl+W", lambda: self.close_tab(self.current_tab())),
