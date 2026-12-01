@@ -1,10 +1,16 @@
 # Gera o MODO para Windows, macOS e Linux nos servidores do GitHub.
 # Roda ao clicar em "Run workflow" na aba Actions ou ao publicar uma tag (ex.: v0.1.0).
-# Com tag, os arquivos também viram uma Release para download.
+# Preencha "versao" no Run workflow (ou publique uma tag) para os arquivos virarem
+# uma Release com página de download.
 name: Gerar executáveis
 
 on:
   workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão para publicar (ex.: v0.1.0). Deixe vazio para só gerar os arquivos."
+        required: false
+        default: ""
   push:
     tags: ["v*"]
 
@@ -55,7 +61,7 @@ jobs:
   release:
     needs: build
     # Publica mesmo se um dos sistemas falhar (ex.: fila de Mac lotada no GitHub).
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/') || inputs.versao != '') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -66,7 +72,9 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          name: MODO ${{ github.ref_name }}
+          tag_name: ${{ inputs.versao || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: MODO ${{ inputs.versao || github.ref_name }}
           body: |
             **MODO — Enter your focus mode.**
             Um navegador para fazer uma coisa de cada vez.

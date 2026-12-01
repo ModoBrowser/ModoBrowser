@@ -54,7 +54,7 @@ Você não precisa ter os três computadores.
    - `MODO-macOS-X64`: `MODO-macos-x86_64.dmg` (Macs Intel; também roda nos Macs com chip M)
    - `MODO-Linux-X64`: `MODO-linux.tar.gz`
 
-Para publicar uma versão com página de download, crie uma tag começando com `v` (por exemplo `v0.1.0`). Os arquivos aparecem em **Releases**.
+Para publicar uma versão com página de download, preencha o campo **versao** ao clicar em **Run workflow** (por exemplo `v0.2.0`). Publicar uma tag começando com `v` também funciona. Os arquivos aparecem em **Releases**.
 
 ### Caminho 2: gerar no próprio computador
 
