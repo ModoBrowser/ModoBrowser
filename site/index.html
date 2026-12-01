@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MODO · Enter your focus mode.</title>
+<meta name="description" content="MODO é um navegador para fazer uma coisa de cada vez. Menos distrações, mais intenção.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='23' fill='%23141413'/%3E%3Cg transform='translate(14 14) scale(.72)'%3E%3Cpath d='M82.17 23 A42 42 0 1 1 57.29 8.64' fill='none' stroke='%23F1EDE4' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='72.5' cy='14.5' r='4' fill='%23B8432F'/%3E%3Ccircle cx='50' cy='40' r='9' fill='%23F1EDE4'/%3E%3Cpath d='M29 75 C30.5 61 39 53 50 53 C61 53 69.5 61 71 75 Z' fill='%23F1EDE4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<!-- Bootstrap 5.3 (cópia local). Para usar a CDN oficial, troque por:
+     https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css -->
+<link href="vendor/bootstrap.min.css" rel="stylesheet">
+<style>
+/* VOICE: silenciosa, minimalista, contemporânea; muito ar, poucas cores, nada grita.
+   IDEA: uma folha de papel de arroz com um ensō: a página respira como o próprio app.
+   PICTURE: o MODO de verdade, a tela Enter dentro de uma janela, com um ensō grande se desenhando atrás.
+   COLOUR and TYPE: Papel e Tinta da marca, Noite numa faixa, Selo como único acento; Jost em quatro tamanhos.
+   LAYOUT: coluna central larga, bandas de ponta a ponta, Enter/Focus/Reflect lado a lado que empilham no celular. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#FAF8F3,#141413);--paper:light-dark(#F1EDE4,#1C1C1A);--card:light-dark(#FFFDF8,#1A1A18);
+  --ink:light-dark(#1A1A18,#F1EDE4);--soft:light-dark(#5E5B55,#C9C4B9);--muted:light-dark(#6F6C65,#9A968D);
+  --line:light-dark(#E3DDD0,#2E2D2A);--line2:light-dark(#D3CBBB,#3A3935);--seal:#B8432F;--seal-t:light-dark(#A63C29,#E0806B);
+  --night:light-dark(#141413,#0C0C0B);--night-ink:#F1EDE4;--night-soft:#B5B0A6;--night-line:#2E2D2A;
+  --bs-body-bg:var(--bg);--bs-body-color:var(--ink);--bs-heading-color:var(--ink);--bs-border-color:var(--line);
+  --bs-link-color:var(--ink);--bs-link-hover-color:var(--seal-t);--bs-body-font-family:'Jost',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --bs-secondary-color:var(--muted);--bs-emphasis-color:var(--ink)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 'Jost',system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px}
+a{color:var(--ink);text-underline-offset:3px}a:hover{color:var(--seal-t)}
+h1,h2,h3{font-weight:400;line-height:1.05;text-wrap:balance;color:var(--ink)}
+h1{font-size:clamp(40px,6vw,52px);letter-spacing:-.01em}
+h2{font-size:clamp(30px,4vw,40px);margin-bottom:14px}
+h3{font-size:22px;line-height:1.25;margin-bottom:8px}
+.lead{font-size:19px;font-weight:300;color:var(--soft);max-width:34em}
+.small,small{font-size:14px}
+.muted{color:var(--muted)}
+.band{padding:clamp(56px,8vw,112px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.paper{background:var(--paper)}
+.logo{width:28px;height:28px;color:var(--ink)}
+.navbar-brand,.navbar-brand:hover{color:var(--ink)}
+.wordmark{font-weight:400;letter-spacing:.42em;font-size:17px;margin-left:10px}
+.step-name{font-size:15px;letter-spacing:.12em;color:var(--seal-t)}
+kbd{background:var(--paper);color:var(--ink);border:1px solid var(--line2);border-radius:6px;font:500 14px 'Jost',sans-serif;padding:2px 8px;white-space:nowrap}
+
+/* Navegação */
+.nav-modo{background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav-modo .nav-link{color:var(--soft);font-size:16px;padding:10px 14px!important}
+.nav-modo .nav-link:hover,.nav-modo .nav-link:focus-visible{color:var(--ink)}
+.navbar-toggler{border:1px solid var(--line2);color:var(--ink);padding:8px 10px;min-height:44px}
+.navbar-toggler:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--seal) 35%,transparent)}
+
+/* Botões */
+.btn-modo,.btn-line{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 24px;border-radius:10px;font:500 16px 'Jost',sans-serif;text-decoration:none;transition:background .2s,color .2s,border-color .2s}
+.btn-modo{background:var(--ink);color:var(--bg);border:1px solid var(--ink)}
+.btn-modo:hover{background:color-mix(in srgb,var(--ink) 82%,var(--bg));color:var(--bg)}
+.btn-line{background:transparent;color:var(--ink);border:1px solid var(--line2)}
+.btn-line:hover{border-color:var(--ink);color:var(--ink)}
+.btn-modo:focus-visible,.btn-line:focus-visible,.chip:focus-visible,.form-control:focus{outline:2px solid var(--seal);outline-offset:2px;box-shadow:none}
+
+/* Hero */
+.hero{position:relative;text-align:center;padding-top:clamp(48px,7vw,96px);padding-bottom:0;overflow:hidden}
+.hero .lead{margin:18px auto 30px}
+.stage{position:relative;margin-top:56px}
+.hero-enso{position:absolute;left:50%;top:0;width:clamp(940px,96vw,1320px);transform:translate(-50%,-50%) rotate(58deg);pointer-events:none;z-index:0}
+@media (max-width:700px){.hero-enso{display:none}}
+.hero-enso path{stroke:var(--line2);stroke-dasharray:1;stroke-dashoffset:1;animation:draw 2.4s ease-out .3s forwards}
+.hero-enso circle{fill:var(--seal);opacity:0;animation:appear .6s ease-out 2.4s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes appear{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.hero-enso path{animation:none;stroke-dashoffset:0}.hero-enso circle{animation:none;opacity:1}}
+.platforms{margin-top:14px;font-size:14px;color:var(--muted)}
+
+/* Janela do app */
+.win{position:relative;z-index:1;max-width:980px;margin:0 auto;background:var(--card);border:1px solid var(--line2);border-bottom:0;border-radius:16px 16px 0 0;overflow:hidden;text-align:left;box-shadow:0 -1px 0 var(--line),0 30px 80px -40px rgba(20,20,19,.35)}
+.win-top{display:flex;align-items:center;gap:7px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.win-top i{width:11px;height:11px;border-radius:50%;background:var(--line2);display:block}
+.win-top span{margin-left:auto;margin-right:auto;font-size:13px;color:var(--muted);letter-spacing:.04em;transform:translateX(-20px)}
+.win-body{padding:clamp(28px,6vw,64px) 24px clamp(36px,6vw,72px);display:flex;flex-direction:column;align-items:center;text-align:center;background:var(--bg)}
+.win-body .logo{width:52px;height:52px}
+.win-brand{letter-spacing:.42em;font-size:15px;margin:10px 0 clamp(20px,4vw,40px);padding-left:.42em}
+.win-eyebrow{font-size:13px;letter-spacing:.2em;color:var(--seal-t)}
+.win-q{font-size:clamp(24px,3.4vw,32px);margin:8px 0 18px}
+.win-input{width:min(420px,100%);border-bottom:1px solid var(--ink);font-size:20px;padding:6px 2px;text-align:left}
+.win-input .caret{display:inline-block;width:2px;height:1.1em;background:var(--ink);vertical-align:-3px;margin-left:2px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.win-input .caret{animation:none}}
+.win-chips{display:flex;gap:8px;margin:20px 0 22px;flex-wrap:wrap;justify-content:center}
+.win-chips span{border:1px solid var(--line2);border-radius:8px;padding:6px 16px;font-size:15px}
+.win-chips .on{background:var(--paper);border-color:var(--soft)}
+.win-enter{background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 0;width:min(420px,100%);font-size:15px}
+
+/* Enter / Focus / Reflect */
+.step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;height:100%;display:flex;flex-direction:column}
+.step p.desc{color:var(--soft);margin-bottom:22px}
+.form-label{font-size:14px;color:var(--muted);margin-bottom:4px}
+.form-control{background:transparent;color:var(--ink);border:0;border-bottom:1px solid var(--line2);border-radius:0;padding:8px 2px;font-size:18px;min-height:44px}
+.form-control::placeholder{color:var(--muted);opacity:.8}
+.form-control:focus{background:transparent;color:var(--ink);border-color:var(--ink)}
+.err{color:var(--seal-t);font-size:14px;min-height:21px;margin-top:4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 18px}
+.chip{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line2);border-radius:10px;cursor:pointer;font-size:15px;user-select:none}
+.btn-check:checked+.chip{background:var(--paper);border-color:var(--ink)}
+.btn-check:focus-visible+.chip{outline:2px solid var(--seal);outline-offset:2px}
+.fbar{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.fbar-top{display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:14px;color:var(--soft)}
+.fbar-top b{font-weight:500;letter-spacing:.14em;color:var(--ink)}
+.fbar-top .t{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.fbar-top .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prog{height:2px;background:var(--line)}.prog div{height:100%;width:22%;background:var(--seal);transition:width 1s linear}
+.lines{padding:18px 16px 20px}.lines i{display:block;height:8px;border-radius:4px;background:var(--line);margin-bottom:10px}
+.status{font-size:14px;color:var(--muted);margin-top:14px;min-height:22px}
+.site{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto;gap:12px;align-items:center;font-size:15px;margin-bottom:10px}
+.site .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.site .bar div{height:100%;background:var(--seal);border-radius:3px}
+.site .t{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.site .h{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
+.ans{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ans button{min-height:44px;padding:0 16px;border:1px solid var(--line2);border-radius:10px;background:transparent;color:var(--ink);font:400 15px 'Jost',sans-serif}
+.ans button[aria-pressed=true]{background:var(--paper);border-color:var(--ink)}
+.ans button:focus-visible{outline:2px solid var(--seal);outline-offset:2px}
+
+/* Faixa escura: a pausa gentil */
+.night{background:var(--night);color:var(--night-ink)}
+.night h2{color:var(--night-ink)}.night p,.night li{color:var(--night-soft)}
+.night ol{padding-left:1.2em}.night li{margin-bottom:8px}.night li b{color:var(--night-ink);font-weight:500}
+.pause{background:#1C1C1A;border:1px solid var(--night-line);border-radius:18px;padding:clamp(28px,5vw,48px) clamp(20px,4vw,40px);text-align:center}
+.pause .eb{font-size:13px;letter-spacing:.2em;color:#E0806B}
+.pause h3{color:var(--night-ink);font-size:clamp(22px,2.6vw,28px);margin:10px 0 6px}
+.pause p{font-size:15px}
+.pause .b{display:block;max-width:280px;margin:8px auto 0;border-radius:10px;padding:10px;font-size:15px;border:1px solid var(--night-line);color:var(--night-ink)}
+.pause .b.main{background:var(--night-ink);color:#141413;border-color:var(--night-ink)}
+.pause .b.quiet{border:0;color:var(--night-soft)}
+.pause .pr{font-size:12px;color:#8F8B82;margin-top:22px}
+
+/* Recursos */
+.feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:56px}
+.feat div{display:grid;grid-template-columns:32px minmax(0,1fr);gap:4px 16px;padding:22px 0;border-top:1px solid var(--line)}
+.feat svg{width:26px;height:26px;color:var(--ink);grid-row:span 2;margin-top:2px}
+.feat h3{font-size:19px;margin:0;font-weight:500}
+.feat p{margin:0;color:var(--soft);font-size:16px}
+@media (max-width:760px){.feat{grid-template-columns:minmax(0,1fr)}}
+.keys{width:100%;border-collapse:collapse;font-size:16px}
+.keys td{padding:12px 0;border-top:1px solid var(--line);vertical-align:middle}
+.keys td:first-child{width:12em;padding-right:16px}
+
+/* Princípio */
+.principle{text-align:center}
+.principle .logo{width:72px;height:72px;margin-bottom:28px}
+.principle blockquote{font-size:clamp(26px,3.6vw,40px);font-weight:300;line-height:1.25;max-width:22em;margin:0 auto;text-wrap:balance}
+.principle blockquote b{font-weight:400;letter-spacing:.2em}
+
+/* Baixar */
+.dl{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;height:100%;display:flex;flex-direction:column}
+.dl .os{font-size:22px;margin-bottom:2px}
+.dl .file{font-size:14px;color:var(--muted);margin-bottom:18px;overflow-wrap:anywhere}
+.dl .btn-modo,.dl .btn-line{width:100%;margin-top:auto}
+.dl .alt{font-size:14px;margin-top:12px;text-align:center}
+
+/* Perguntas */
+.accordion{--bs-accordion-bg:transparent;--bs-accordion-color:var(--ink);--bs-accordion-border-color:var(--line);--bs-accordion-btn-color:var(--ink);--bs-accordion-active-bg:transparent;--bs-accordion-active-color:var(--ink);--bs-accordion-btn-focus-box-shadow:0 0 0 2px var(--seal);--bs-accordion-border-radius:0;--bs-accordion-inner-border-radius:0}
+.accordion-item{border-left:0;border-right:0}
+.accordion-button{font:400 19px 'Jost',sans-serif;padding:20px 0;min-height:44px;background:transparent}
+.accordion-button::after{background-image:none;background-color:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 5l6 6 6-6' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center/16px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 5l6 6 6-6' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center/16px no-repeat}
+.accordion-body{padding:0 0 22px;color:var(--soft)}
+
+footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
+footer a{color:var(--soft)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <mask id="gola"><rect width="100" height="100" fill="#fff"/><path d="M45.5 53.5 L50 61 L54.5 53.5" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></mask>
+    <symbol id="modo" viewBox="0 0 100 100">
+      <path d="M82.17 23 A42 42 0 1 1 57.29 8.64" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>
+      <circle cx="72.5" cy="14.5" r="3.4" fill="#B8432F"/>
+      <circle cx="50" cy="40" r="8" fill="currentColor"/>
+      <path d="M29 75 C30.5 61 39 53 50 53 C61 53 69.5 61 71 75 Z" fill="currentColor" mask="url(#gola)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<nav class="navbar navbar-expand-md sticky-top nav-modo" aria-label="Principal">
+  <div class="container-xl px-3 px-md-4">
+    <a class="navbar-brand d-flex align-items-center text-decoration-none" href="#inicio" aria-label="MODO, início">
+      <svg class="logo" role="img" aria-hidden="true"><use href="#modo"/></svg><span class="wordmark">MODO</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Abrir menu">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+    <div class="collapse navbar-collapse" id="menu">
+      <ul class="navbar-nav ms-auto align-items-md-center">
+        <li class="nav-item"><a class="nav-link" href="#como-funciona">Como funciona</a></li>
+        <li class="nav-item"><a class="nav-link" href="#recursos">Recursos</a></li>
+        <li class="nav-item"><a class="nav-link" href="#principio">Princípio</a></li>
+        <li class="nav-item"><a class="nav-link" href="#perguntas">Perguntas</a></li>
+        <li class="nav-item ms-md-2 my-2 my-md-0"><a class="btn-modo" href="#baixar">Baixar</a></li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<main id="inicio">
+
+<section class="band hero">
+  <div class="wrap position-relative">
+    <p class="step-name mb-3">Enter your focus mode.</p>
+    <h1>Uma coisa de cada vez.</h1>
+    <p class="lead">MODO é um navegador que ajuda você a escolher como quer usar seu tempo. Menos distrações, mais intenção.</p>
+    <div class="d-flex flex-wrap gap-2 justify-content-center">
+      <a class="btn-modo" href="#baixar">Baixar o MODO</a>
+      <a class="btn-line" href="#como-funciona">Ver como funciona</a>
+    </div>
+    <p class="platforms">Windows · macOS · Linux · versão 0.1.0</p>
+
+    <div class="stage">
+    <svg class="hero-enso" viewBox="0 0 100 100" aria-hidden="true">
+      <path pathLength="1" d="M82.17 23 A42 42 0 1 1 57.29 8.64" fill="none" stroke-width=".22" stroke-linecap="round"/>
+      <circle cx="72.5" cy="14.5" r=".75"/>
+    </svg>
+    <div class="win" role="img" aria-label="O MODO aberto na tela Enter, perguntando qual é a sua intenção agora">
+      <div class="win-top"><i></i><i></i><i></i><span>MODO</span></div>
+      <div class="win-body">
+        <svg class="logo" aria-hidden="true"><use href="#modo"/></svg>
+        <div class="win-brand">MODO</div>
+        <div class="win-eyebrow">ENTER</div>
+        <div class="win-q">Qual é a sua intenção agora?</div>
+        <div class="win-input">Terminar o relatório<span class="caret"></span></div>
+        <div class="win-chips"><span>25 min</span><span class="on">50 min</span><span>90 min</span></div>
+        <div class="win-enter">Entrar</div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="band paper" id="como-funciona" aria-labelledby="t-como">
+  <div class="wrap">
+    <div class="row mb-5"><div class="col-lg-8">
+      <h2 id="t-como">Entrar, focar, refletir.</h2>
+      <p class="lead mb-0">Cada sessão tem começo, meio e fim. Experimente abaixo: escreva uma intenção e entre.</p>
+    </div></div>
+    <div class="row row-cols-1 row-cols-lg-3 g-4">
+      <div class="col">
+        <div class="step">
+          <div class="step-name">Enter</div>
+          <h3>Comece com uma intenção.</h3>
+          <p class="desc">Uma tela calma pergunta o que você quer fazer agora e por quanto tempo.</p>
+          <form id="enter-form" novalidate>
+            <label class="form-label" for="intencao">Sua intenção</label>
+            <input class="form-control" id="intencao" type="text" maxlength="60" placeholder="Terminar o relatório" autocomplete="off">
+            <div class="err" id="erro" role="alert"></div>
+            <div class="form-label mt-1" id="dur-label">Por quanto tempo?</div>
+            <div class="chips" role="radiogroup" aria-labelledby="dur-label">
+              <input type="radio" class="btn-check" name="dur" id="d25" value="25"><label class="chip" for="d25">25 min</label>
+              <input type="radio" class="btn-check" name="dur" id="d50" value="50" checked><label class="chip" for="d50">50 min</label>
+              <input type="radio" class="btn-check" name="dur" id="d90" value="90"><label class="chip" for="d90">90 min</label>
+            </div>
+            <button class="btn-modo w-100" type="submit">Entrar</button>
+          </form>
+        </div>
+      </div>
+      <div class="col">
+        <div class="step">
+          <div class="step-name">Focus</div>
+          <h3>Navegue sem ruído.</h3>
+          <p class="desc">Abas e menus se escondem. Só a página, a sua intenção e o tempo, numa faixa discreta.</p>
+          <div class="fbar mt-auto" aria-live="polite">
+            <div class="fbar-top"><b>FOCUS</b><span class="txt" id="fb-txt">Terminar o relatório</span><span class="t" id="fb-time">39:12</span></div>
+            <div class="prog"><div id="fb-prog"></div></div>
+            <div class="lines" aria-hidden="true"><i style="width:55%;height:12px"></i><i></i><i style="width:92%"></i><i style="width:80%"></i><i style="width:64%;margin:0"></i></div>
+          </div>
+          <div class="status" id="status">Exemplo de uma sessão em andamento.</div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="step">
+          <div class="step-name">Reflect</div>
+          <h3>Termine com honestidade.</h3>
+          <p class="desc">Um resumo sem culpa: onde o tempo foi e quantas distrações ficaram de fora.</p>
+          <div id="sites"></div>
+          <p class="small muted mb-3">3 distrações evitadas · exemplo de uma sessão</p>
+          <div class="small">Você fez o que pretendia?</div>
+          <div class="ans" id="ans"><button type="button" aria-pressed="false">Sim</button><button type="button" aria-pressed="false">Em parte</button><button type="button" aria-pressed="false">Não</button></div>
+          <div class="status" id="ans-note" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band night" aria-labelledby="t-pausa">
+  <div class="wrap">
+    <div class="row g-4 g-lg-5 align-items-center">
+      <div class="col-lg-5">
+        <h2 id="t-pausa">Um atrito gentil, nunca uma proibição.</h2>
+        <p>Durante uma sessão, sites que costumam distrair abrem uma pausa antes. A decisão continua sendo sua:</p>
+        <ol>
+          <li><b>Voltar ao foco</b> e seguir de onde parou.</li>
+          <li><b>Guardar para depois</b> na fila de leitura.</li>
+          <li><b>Abrir por 5 minutos</b>, se fizer sentido agora.</li>
+        </ol>
+        <p class="mb-0">A lista de distrações é sua: edite à vontade.</p>
+      </div>
+      <div class="col-lg-7">
+        <div class="pause" role="img" aria-label="Tela de pausa do MODO perguntando se o youtube.com ajuda em Terminar o relatório">
+          <div class="eb">FOCUS</div>
+          <h3>youtube.com ajuda em “Terminar o relatório”?</h3>
+          <p>Faltam 18:42 da sua sessão.</p>
+          <span class="b main">Voltar ao foco</span>
+          <span class="b">Guardar para depois</span>
+          <span class="b quiet">Abrir por 5 minutos</span>
+          <div class="pr">MODO não controla o que você faz. Ajuda você a escolher como quer usar seu tempo.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="recursos" aria-labelledby="t-rec">
+  <div class="wrap">
+    <div class="row mb-4"><div class="col-lg-8">
+      <h2 id="t-rec">Feito para a atenção.</h2>
+      <p class="lead mb-0">Cada recurso existe para tirar algo do caminho, não para acrescentar.</p>
+    </div></div>
+    <div class="feat" id="feat"></div>
+
+    <div class="row mt-5 pt-3 g-4 g-lg-5">
+      <div class="col-lg-4">
+        <h3>Atalhos</h3>
+        <p class="muted mb-0">A interface aparece quando você chama. No Mac, use <kbd>⌘</kbd> no lugar de <kbd>Ctrl</kbd>.</p>
+      </div>
+      <div class="col-lg-8">
+        <table class="keys"><tbody id="keys"></tbody></table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band paper principle" id="principio" aria-labelledby="t-prin">
+  <div class="wrap">
+    <h2 class="visually-hidden" id="t-prin">Princípio</h2>
+    <svg class="logo" aria-hidden="true"><use href="#modo"/></svg>
+    <blockquote><b>MODO</b> não controla o que você faz. Ajuda você a escolher como quer usar seu tempo.</blockquote>
+  </div>
+</section>
+
+<section class="band" id="baixar" aria-labelledby="t-baixar">
+  <div class="wrap">
+    <div class="row mb-5"><div class="col-lg-8">
+      <h2 id="t-baixar">Baixe o MODO.</h2>
+      <p class="lead mb-0">Versão 0.1.0 para Windows, macOS e Linux.</p>
+    </div></div>
+    <div class="row row-cols-1 row-cols-md-3 g-4" id="downloads"></div>
+    <p class="small muted mt-4 mb-0">O app ainda não tem assinatura digital, então o Windows e o macOS pedem uma confirmação na primeira abertura. Veja como nas perguntas abaixo.</p>
+  </div>
+</section>
+
+<section class="band paper" id="perguntas" aria-labelledby="t-faq">
+  <div class="wrap">
+    <div class="row g-4 g-lg-5">
+      <div class="col-lg-4"><h2 id="t-faq">Perguntas.</h2></div>
+      <div class="col-lg-8"><div class="accordion" id="faq"></div></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="band py-5">
+  <div class="wrap d-flex flex-wrap gap-4 align-items-center justify-content-between">
+    <div class="d-flex align-items-center gap-3">
+      <svg class="logo" aria-hidden="true"><use href="#modo"/></svg>
+      <span><span class="wordmark ms-0" style="color:var(--ink)">MODO</span> · Enter your focus mode.</span>
+    </div>
+    <div class="d-flex flex-wrap gap-4">
+      <a href="#como-funciona">Como funciona</a><a href="#baixar">Baixar</a>
+      <a href="https://github.com/joaobaptista/navegador">Código no GitHub</a>
+    </div>
+    <div class="w-100 small">© 2026 MODO. Um navegador para fazer uma coisa de cada vez.</div>
+  </div>
+</footer>
+
+<script src="vendor/bootstrap.bundle.min.js"></script>
+<script>
+{
+  const REL = 'https://github.com/joaobaptista/navegador/releases';
+  const FILE = REL + '/download/v0.1.0/';
+
+  const sites = [['docs.google.com', 32], ['github.com', 11], ['wikipedia.org', 4]];
+  const top = Math.max(...sites.map(s => s[1]));
+  document.getElementById('sites').innerHTML = sites.map(([h, m]) =>
+    `<div class="site"><span class="h">${h}</span><span class="bar"><div style="width:${(m / top * 100).toFixed(0)}%"></div></span><span class="t">${m} min</span></div>`).join('');
+
+  const icon = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const feats = [
+    ['Barra de comandos', 'Abra sites, busque e troque de aba com Ctrl+K, sem procurar menus.', '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10l3 2-3 2M12 14h5"/>'],
+    ['Interface que se esconde', 'As abas aparecem quando o mouse encosta na borda esquerda e somem depois.', '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v16"/>'],
+    ['Limite de abas', 'No máximo cinco por padrão. O que passar disso vai para a fila de leitura.', '<rect x="4" y="7" width="13" height="12" rx="2"/><path d="M8 4h10a2 2 0 0 1 2 2v9"/>'],
+    ['Ler depois', 'Guarde um link com Ctrl+D e volte a ele quando a sessão acabar.', '<path d="M7 4h10v16l-5-3-5 3z"/>'],
+    ['Modo leitura', 'Só o texto do artigo, sem anúncios, banners ou barras laterais.', '<path d="M4 6h16M4 10h16M4 14h10M4 18h12"/>'],
+    ['Notificações em espera', 'Durante a sessão, avisos de sites ficam guardados e aparecem no Reflect.', '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'],
+    ['Abas que se arquivam', 'Abas paradas há seis horas vão sozinhas para a fila de leitura.', '<rect x="3" y="5" width="18" height="4" rx="1"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>'],
+    ['Tom que acompanha o dia', 'Claro de dia, mais quente depois das 19h e escuro quando o sistema está escuro.', '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'],
+  ];
+  document.getElementById('feat').innerHTML = feats.map(([t, d, p]) => `<div>${icon(p)}<h3>${t}</h3><p>${d}</p></div>`).join('');
+
+  const keys = [['Ctrl', 'K', 'Barra de comandos'], ['Ctrl', 'Shift', 'F', 'Entrar ou sair do modo foco'], ['Ctrl', 'D', 'Guardar para ler depois'],
+    ['Alt', 'R', 'Modo leitura'], ['Ctrl', 'B', 'Mostrar as abas'], ['Esc', 'Fechar o que estiver aberto']];
+  document.getElementById('keys').innerHTML = keys.map(k => {
+    const what = k[k.length - 1];
+    return `<tr><td>${k.slice(0, -1).map(x => `<kbd>${x}</kbd>`).join(' ')}</td><td>${what}</td></tr>`;
+  }).join('');
+
+  const dls = [
+    ['Windows', 'Instalador · 132 MB', 'MODO-Setup-windows.exe', 'Baixar para Windows', ['MODO-windows.zip', 'Versão portátil (.zip, 195 MB)']],
+    ['macOS', 'Intel e chip M (pelo Rosetta) · 217 MB', 'MODO-macos-x86_64.dmg', 'Baixar para macOS', null],
+    ['Linux', 'Pacote .tar.gz · 221 MB', 'MODO-linux.tar.gz', 'Baixar para Linux', null],
+  ];
+  document.getElementById('downloads').innerHTML = dls.map(([os, info, file, cta, alt], i) => `
+    <div class="col"><div class="dl">
+      <div class="os">${os}</div>
+      <div class="file">${info}<br>${file}</div>
+      <a class="${i === 0 ? 'btn-modo' : 'btn-line'}" href="${FILE + file}">${cta}</a>
+      <div class="alt">${alt ? `<a href="${FILE + alt[0]}">${alt[1]}</a>` : '&nbsp;'}</div>
+    </div></div>`).join('');
+
+  const faq = [
+    ['O Windows avisou que o app não é reconhecido. É seguro?', 'O aviso aparece porque o MODO ainda não tem assinatura digital paga. Clique em “Mais informações” e depois em “Executar assim mesmo”. O código do app é aberto e está no GitHub.'],
+    ['Como abro no Mac pela primeira vez?', 'Arraste o MODO para Aplicativos, clique nele com o botão direito e escolha “Abrir”. Se o Mac disser que o app está danificado, rode no Terminal: <code>xattr -cr /Applications/MODO.app</code>.'],
+    ['Funciona no Mac com chip M1, M2, M3 ou M4?', 'Sim. A versão atual é feita para Macs Intel e roda nos Macs com chip M pelo Rosetta, que o macOS oferece instalar na primeira abertura.'],
+    ['Como instalo no Linux?', 'Extraia o arquivo e rode <code>./MODO/instalar.sh</code>. O MODO aparece no menu de aplicativos e pode ser aberto com o comando <code>modo</code>. Algumas distribuições precisam do pacote <code>libxcb-cursor0</code>.'],
+    ['Onde ficam os meus dados?', 'No seu computador, na pasta <code>.modo</code> da sua pasta pessoal: configurações, fila de leitura e o histórico das sessões. Nada vai para um servidor do MODO.'],
+    ['Posso mudar a lista de distrações e o limite de abas?', 'Sim. Na barra de comandos (Ctrl+K), escolha “Abrir configurações” e edite o arquivo <code>config.json</code>. Lá também ficam o buscador padrão e o tema.'],
+    ['Qual motor ele usa?', 'O Chromium, o mesmo motor do Google Chrome, por meio do QtWebEngine. Os sites funcionam como você espera.'],
+  ];
+  document.getElementById('faq').innerHTML = faq.map(([q, a], i) => `
+    <div class="accordion-item">
+      <h3 class="accordion-header m-0"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#q${i}" aria-expanded="false" aria-controls="q${i}">${q}</button></h3>
+      <div id="q${i}" class="accordion-collapse collapse" data-bs-parent="#faq"><div class="accordion-body">${a}</div></div>
+    </div>`).join('');
+
+  const form = document.getElementById('enter-form');
+  const input = document.getElementById('intencao');
+  const err = document.getElementById('erro');
+  const fbTxt = document.getElementById('fb-txt');
+  const fbTime = document.getElementById('fb-time');
+  const fbProg = document.getElementById('fb-prog');
+  const status = document.getElementById('status');
+  const fmt = s => { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  let timer = null, end = 0, total = 0;
+  const tick = () => {
+    const left = (end - Date.now()) / 1000;
+    fbTime.textContent = fmt(left);
+    fbProg.style.width = (100 * (1 - left / total)).toFixed(2) + '%';
+    if (left <= 0) { clearInterval(timer); status.textContent = 'Sessão concluída. Hora do Reflect.'; }
+  };
+  input.addEventListener('input', () => { err.textContent = ''; });
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = input.value.trim();
+    if (!v) { err.textContent = 'Escreva sua intenção para entrar.'; input.focus(); return; }
+    const min = +form.querySelector('input[name=dur]:checked').value;
+    total = min * 60; end = Date.now() + total * 1000;
+    fbTxt.textContent = v;
+    fbProg.style.width = '0%';
+    clearInterval(timer); tick(); timer = setInterval(tick, 1000);
+    status.textContent = `Modo foco ativado por ${min} min.`;
+  });
+
+  const ans = [...document.querySelectorAll('#ans button')];
+  const note = document.getElementById('ans-note');
+  ans.forEach(b => b.addEventListener('click', () => {
+    ans.forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    note.textContent = `Resposta guardada no histórico: ${b.textContent.toLowerCase()}.`;
+  }));
+
+  document.querySelectorAll('#menu .nav-link, #menu .btn-modo').forEach(a => a.addEventListener('click', () => {
+    const m = document.getElementById('menu');
+    if (m.classList.contains('show') && window.bootstrap) bootstrap.Collapse.getOrCreateInstance(m).hide();
+  }));
+}
+</script>
+</body>
+</html>
