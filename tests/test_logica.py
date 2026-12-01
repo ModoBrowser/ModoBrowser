@@ -1,0 +1,111 @@
+"""Testes da lógica que não depende do Qt. Rode com: python -m unittest"""
+
+import tempfile
+import unittest
+from datetime import datetime
+
+from foco.config import Store
+from foco.pages import block_html, new_tab_html
+from foco.session import FocusSession
+from foco.util import fmt_clock, fmt_duration, host_of, is_listed, normalize, to_url
+
+SEARCH = "https://www.google.com/search?q="
+DISTRACOES = ["youtube.com", "www.reddit.com"]
+
+
+class TestUtil(unittest.TestCase):
+    def test_to_url(self):
+        self.assertEqual(to_url("github.com", SEARCH), "https://github.com")
+        self.assertEqual(to_url("http://a.b/c", SEARCH), "http://a.b/c")
+        self.assertEqual(to_url("como fazer pão", SEARCH), SEARCH + "como+fazer+p%C3%A3o")
+        self.assertEqual(to_url("python", SEARCH), SEARCH + "python")
+        self.assertEqual(to_url("localhost:8000", SEARCH), "https://localhost:8000")
+        self.assertIsNone(to_url("   ", SEARCH))
+
+    def test_host_e_lista(self):
+        self.assertEqual(host_of("https://www.YouTube.com/watch?v=1"), "youtube.com")
+        self.assertTrue(is_listed("m.youtube.com", DISTRACOES))
+        self.assertTrue(is_listed("reddit.com", DISTRACOES))
+        self.assertFalse(is_listed("notyoutube.com", DISTRACOES))
+        self.assertFalse(is_listed("github.com", DISTRACOES))
+
+    def test_formatos(self):
+        self.assertEqual(fmt_clock(65), "01:05")
+        self.assertEqual(fmt_clock(3725), "1:02:05")
+        self.assertEqual(fmt_clock(-3), "00:00")
+        self.assertEqual(fmt_duration(30), "30 s")
+        self.assertEqual(fmt_duration(600), "10 min")
+        self.assertEqual(fmt_duration(3900), "1 h 05 min")
+        self.assertEqual(normalize("Sessão"), "sessao")
+
+
+class TestSessao(unittest.TestCase):
+    def test_tempo(self):
+        s = FocusSession("Relatório", 25, now=1000)
+        self.assertEqual(s.remaining(now=1000), 1500)
+        self.assertFalse(s.is_over(now=2000))
+        self.assertTrue(s.is_over(now=2500))
+
+    def test_bloqueio_e_liberacao(self):
+        s = FocusSession("Relatório", 25, now=0)
+        self.assertTrue(s.should_block("youtube.com", DISTRACOES, now=10))
+        self.assertFalse(s.should_block("github.com", DISTRACOES, now=10))
+        s.allow_for("m.youtube.com", DISTRACOES, minutes=5, now=10)
+        # liberação vale para o domínio inteiro, inclusive outros subdomínios
+        self.assertFalse(s.should_block("youtube.com", DISTRACOES, now=100))
+        self.assertFalse(s.should_block("consent.youtube.com", DISTRACOES, now=100))
+        self.assertTrue(s.should_block("youtube.com", DISTRACOES, now=10 + 301))
+
+    def test_resumo(self):
+        s = FocusSession("Relatório", 25, now=0)
+        for _ in range(120):
+            s.tick("docs.google.com")
+        s.tick("github.com", 30)
+        s.record_block("youtube.com")
+        s.record_block("youtube.com")
+        s.hold_notification("Gmail", "Nova mensagem")
+        r = s.summary(now=600)
+        self.assertEqual(r["sites"][0], ["docs.google.com", 120])
+        self.assertEqual(r["distracoes_evitadas"], 2)
+        self.assertEqual(r["duracao_s"], 600)
+        self.assertFalse(r["completa"])
+        self.assertEqual(r["notificacoes"], [["Gmail", "Nova mensagem"]])
+        self.assertTrue(s.summary(now=5000)["completa"])
+        self.assertEqual(s.summary(now=5000)["duracao_s"], 1500)
+
+
+class TestStore(unittest.TestCase):
+    def test_ler_depois_e_config(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = Store(d)
+            self.assertEqual(st.config["max_abas"], 5)
+            self.assertTrue(st.add_read_later("https://a.com", "A"))
+            self.assertFalse(st.add_read_later("https://a.com", "A"))
+            st2 = Store(d)  # recarrega do disco
+            self.assertEqual(len(st2.read_later), 1)
+            st2.remove_read_later("https://a.com")
+            self.assertEqual(Store(d).read_later, [])
+            st2.log_session({"x": 1})
+            st2.log_session({"x": 2})
+            self.assertEqual(len(st2._load("sessoes.json", [])), 2)
+
+
+class TestPaginas(unittest.TestCase):
+    def test_escapa_html(self):
+        html = block_html("youtube.com", "https://youtube.com/?a=1&b=2", "<b>x</b>", "10:00", 5)
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;", html)
+        self.assertIn("url=https%3A%2F%2Fyoutube.com%2F%3Fa%3D1%26b%3D2", html)
+
+    def test_nova_aba(self):
+        html = new_tab_html(None, None, [{"url": "https://a.com", "titulo": "Artigo"}],
+                            now=datetime(2026, 1, 1, 9, 30))
+        self.assertIn("Bom dia", html)
+        self.assertIn("Artigo", html)
+        self.assertIn("/acao/sessao", html)
+        html = new_tab_html("Relatório", "12:00", [], now=datetime(2026, 1, 1, 21, 0))
+        self.assertIn("Boa noite", html)
+        self.assertNotIn("/acao/sessao", html)
+
+
+if __name__ == "__main__":
+    unittest.main()

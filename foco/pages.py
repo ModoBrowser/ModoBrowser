@@ -1,0 +1,87 @@
+"""Páginas internas: nova aba e tela de atrito (bloqueio gentil)."""
+
+from datetime import datetime
+from html import escape
+from urllib.parse import quote
+
+INTERNAL = "https://foco.local"
+
+_CSS = """
+:root { color-scheme: light dark; --bg:#f5f3ee; --fg:#2b2a27; --muted:#8a877f;
+        --line:#e4e0d6; --card:#fffdf9; --accent:#5f7a61; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#1c1b19; --fg:#e8e5de; --muted:#8f8b82; --line:#33312d;
+          --card:#242320; --accent:#8fae90; } }
+* { box-sizing: border-box; }
+body { margin:0; min-height:100vh; background:var(--bg); color:var(--fg);
+       font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+       display:flex; align-items:center; justify-content:center; }
+main { width:min(560px, 90vw); text-align:center; padding:48px 0; }
+h1 { font: 400 32px/1.3 Georgia, "Times New Roman", serif; margin:0 0 8px; }
+p { color:var(--muted); margin:0 0 24px; }
+a { color:inherit; }
+.btn { display:inline-block; padding:10px 20px; border-radius:10px; text-decoration:none;
+       border:1px solid var(--line); margin:4px; min-width:220px; }
+.btn.primary { background:var(--fg); color:var(--bg); border-color:var(--fg); }
+.btn.quiet { border:none; color:var(--muted); font-size:14px; }
+.list { text-align:left; background:var(--card); border:1px solid var(--line);
+        border-radius:14px; padding:6px 0; margin-top:8px; }
+.list a { display:block; padding:8px 18px; text-decoration:none; white-space:nowrap;
+          overflow:hidden; text-overflow:ellipsis; }
+.list a:hover { background:var(--line); }
+.label { font-size:13px; color:var(--muted); text-align:left; margin:32px 0 0 4px; }
+kbd { border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:13px; }
+.pill { display:inline-block; border:1px solid var(--line); border-radius:999px;
+        padding:4px 14px; font-size:14px; color:var(--muted); margin-bottom:28px; }
+"""
+
+
+def _greeting(hour: int) -> str:
+    if hour < 5:
+        return "Boa noite"
+    if hour < 12:
+        return "Bom dia"
+    if hour < 18:
+        return "Boa tarde"
+    return "Boa noite"
+
+
+def new_tab_html(intention: str | None, remaining: str | None, read_later: list[dict],
+                 now: datetime | None = None) -> str:
+    now = now or datetime.now()
+    if intention:
+        top = f'<div class="pill">{escape(intention)} · faltam {escape(remaining or "")}</div>'
+        action = ""
+    else:
+        top = ""
+        action = f'<a class="btn primary" href="{INTERNAL}/acao/sessao">Começar uma sessão de foco</a>'
+
+    items = ""
+    if read_later:
+        links = "".join(
+            f'<a href="{INTERNAL}/acao/abrir?url={quote(i["url"], safe="")}">'
+            f'{escape(i.get("titulo") or i["url"])}</a>'
+            for i in reversed(read_later[-6:])
+        )
+        items = f'<div class="label">Para ler depois</div><div class="list">{links}</div>'
+
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Nova aba</title><style>{_CSS}</style></head><body><main>
+{top}
+<h1>{_greeting(now.hour)}.</h1>
+<p>{now.strftime('%H:%M')} · Aperte <kbd>Ctrl</kbd> <kbd>K</kbd> para abrir um site ou um comando.</p>
+{action}
+{items}
+</main></body></html>"""
+
+
+def block_html(host: str, target_url: str, intention: str, remaining: str, allow_minutes: int) -> str:
+    q = quote(target_url, safe="")
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Uma pausa</title><style>{_CSS}</style></head><body><main>
+<h1>{escape(host)} ajuda em “{escape(intention)}”?</h1>
+<p>Faltam {escape(remaining)} da sua sessão.</p>
+<a class="btn primary" href="{INTERNAL}/acao/voltar">Voltar ao foco</a><br>
+<a class="btn" href="{INTERNAL}/acao/depois?url={q}">Guardar para depois</a><br>
+<a class="btn quiet" href="{INTERNAL}/acao/permitir?url={q}">Abrir por {allow_minutes} minutos</a>
+</main></body></html>"""

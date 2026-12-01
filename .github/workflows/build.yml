@@ -1,0 +1,65 @@
+# Gera o Foco para Windows, macOS e Linux nos servidores do GitHub.
+# Roda ao clicar em "Run workflow" na aba Actions ou ao publicar uma tag (ex.: v0.1.0).
+# Com tag, os arquivos também viram uma Release para download.
+name: Gerar executáveis
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar Inno Setup (Windows)
+        if: runner.os == 'Windows'
+        run: choco install innosetup -y --no-progress
+
+      - name: Gerar (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: scripts\build_windows.bat
+
+      - name: Gerar (macOS)
+        if: runner.os == 'macOS'
+        run: bash scripts/build_mac.sh
+
+      - name: Gerar (Linux)
+        if: runner.os == 'Linux'
+        run: bash scripts/build_linux.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Foco-${{ runner.os }}
+          path: |
+            dist/Foco-windows.zip
+            dist/Foco-Setup-windows.exe
+            dist/Foco-macos.dmg
+            dist/Foco-linux.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: arquivos
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: arquivos/*
