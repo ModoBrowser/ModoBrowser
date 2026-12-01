@@ -8,20 +8,21 @@ quando o sistema está em modo escuro. Em config.json, "tema" pode ser
 from string import Template
 
 PALETTES = {
+    # Cores da marca: Tinta #1A1A18, Papel #F1EDE4, Noite #141413, Selo #B8432F
     "claro": dict(
-        bg="#f5f3ee", surface="#fffdf9", fg="#2b2a27", soft="#5e5b54", muted="#8a877f",
-        faint="#a8a49b", line="#e4e0d6", line2="#d9d4c8", hover="#f1eee7", sel="#ebe7dd",
-        accent="#5f7a61", accent2="#8fae90", input="#ffffff", danger="#a33b2d", primary_hover="#45433e",
+        bg="#FAF8F3", surface="#FFFDF8", fg="#1A1A18", soft="#5E5B55", muted="#6F6C65",
+        faint="#A09C93", line="#E8E3D8", line2="#D9D3C6", hover="#F1EDE4", sel="#E9E3D6",
+        accent="#B8432F", accent2="#B8432F", input="#FFFFFF", danger="#A3321F", primary_hover="#3A3936",
     ),
     "noite": dict(
-        bg="#efe6d8", surface="#f7efe2", fg="#3a2f25", soft="#5f5040", muted="#927f69",
-        faint="#ad9c86", line="#e0d3bf", line2="#d3c3ab", hover="#ebe0cf", sel="#e4d6c1",
-        accent="#8a6a3d", accent2="#c49a5c", input="#fbf5ec", danger="#9c3b25", primary_hover="#54473a",
+        bg="#EDE6D9", surface="#F5EFE4", fg="#2A231C", soft="#5A4F44", muted="#6E6256",
+        faint="#9A8E80", line="#DED4C4", line2="#CFC3B0", hover="#E7DFD0", sel="#E0D6C4",
+        accent="#A63C29", accent2="#B8432F", input="#FAF5EC", danger="#9C3B25", primary_hover="#4A4038",
     ),
     "escuro": dict(
-        bg="#1c1b19", surface="#242320", fg="#e8e5de", soft="#bdb8ad", muted="#8f8b82",
-        faint="#6f6b63", line="#33312d", line2="#403d38", hover="#2c2a27", sel="#353330",
-        accent="#8fae90", accent2="#8fae90", input="#1f1e1c", danger="#e08a7a", primary_hover="#cfcbc2",
+        bg="#141413", surface="#1C1C1A", fg="#F1EDE4", soft="#C9C4B9", muted="#9A968D",
+        faint="#6F6C65", line="#2A2A27", line2="#3A3935", hover="#22221F", sel="#2E2D2A",
+        accent="#D9705B", accent2="#B8432F", input="#1A1A18", danger="#E08A7A", primary_hover="#D9D4C9",
     ),
 }
 
@@ -80,7 +81,7 @@ QPushButton:checked { background: $sel; border-color: $line2; }
 #screen QLineEdit { border: none; border-bottom: 1px solid $line2; border-radius: 0; padding: 10px 2px;
                     font-size: 22px; background: transparent; selection-background-color: $sel; }
 #screen QLineEdit:focus { border-bottom: 1px solid $fg; }
-#brand { color: $muted; font-size: 12px; letter-spacing: 5px; }
+#brand { color: $fg; font-size: 15px; letter-spacing: 7px; }
 #eyebrow { color: $accent; font-size: 11px; letter-spacing: 4px; }
 #screenTitle { font-size: 30px; font-family: Georgia, "Times New Roman", serif; }
 #muted { color: $muted; }

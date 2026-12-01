@@ -17,7 +17,7 @@ from .pages import INTERNAL, block_html, new_tab_html
 from .reader import READER_JS
 from .session import FocusSession
 from .util import fmt_clock, host_of, to_url
-from .styles import build_style, pick_palette
+from .styles import PALETTES, build_style, pick_palette
 from .widgets import CommandPalette, EnterScreen, ReflectScreen, Sidebar, Toast, filter_entries
 
 INTERNAL_HOST = "modo.local"
@@ -151,6 +151,8 @@ class MainWindow(QMainWindow):
         self.palette = CommandPalette(self.container, self._palette_entries)
         self.enter_screen = EnterScreen(self.container, self._begin_session, self._focus_page)
         self.reflect_screen = ReflectScreen(self.container, self._finish_reflect)
+        for screen in (self.enter_screen, self.reflect_screen):
+            screen.set_ink(PALETTES[self.theme]["fg"])
         self.toast = Toast(self.container)
 
         self._setup_shortcuts()
@@ -582,6 +584,10 @@ class MainWindow(QMainWindow):
             return
         self.theme = name
         QApplication.instance().setStyleSheet(build_style(name))
+        if hasattr(self, "enter_screen"):
+            ink = PALETTES[name]["fg"]
+            self.enter_screen.set_ink(ink)
+            self.reflect_screen.set_ink(ink)
         for tab in self.tabs:
             if tab.is_internal() and tab.page.title() == "Nova aba":
                 self.show_new_tab(tab.page)

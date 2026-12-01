@@ -2,13 +2,18 @@
 
 from typing import Callable
 
-from PyQt6.QtCore import QEvent, Qt, QTimer
+from PyQt6.QtCore import QByteArray, QEvent, Qt, QTimer
+try:
+    from PyQt6.QtSvgWidgets import QSvgWidget
+except ImportError:  # sem o módulo de SVG, fica só o nome
+    QSvgWidget = None
 from PyQt6.QtWidgets import (
     QButtonGroup, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit, QListWidget,
     QListWidgetItem, QProgressBar, QPushButton, QToolButton, QVBoxLayout, QWidget,
 )
 
 from . import PRINCIPIO, TAGLINE
+from .logo import SELO, TINTA, mark_svg
 from .util import fmt_duration, normalize
 
 Entry = tuple[str, str, Callable[[], None]]  # (texto, dica à direita, ação)
@@ -226,6 +231,13 @@ class _Screen(QFrame):
         self.setObjectName("screen")
         outer = QVBoxLayout(self)
         outer.setContentsMargins(24, 28, 24, 28)
+        self.mark = None
+        if QSvgWidget is not None:
+            self.mark = QSvgWidget()
+            self.mark.setFixedSize(52, 52)
+            self.set_ink(TINTA)
+            outer.addWidget(self.mark, 0, Qt.AlignmentFlag.AlignHCenter)
+            outer.addSpacing(8)
         brand = QLabel("MODO", objectName="brand", alignment=Qt.AlignmentFlag.AlignCenter)
         outer.addWidget(brand)
         outer.addStretch(1)
@@ -245,6 +257,11 @@ class _Screen(QFrame):
         foot.setWordWrap(True)
         outer.addWidget(foot)
         self.hide()
+
+    def set_ink(self, ink: str) -> None:
+        """Redesenha o símbolo na cor do tema atual."""
+        if self.mark is not None:
+            self.mark.load(QByteArray(mark_svg(ink, SELO).encode("utf-8")))
 
     def cover(self) -> None:
         self.setGeometry(self.parentWidget().rect())

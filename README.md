@@ -14,6 +14,19 @@ Um navegador para fazer uma coisa de cada vez. Minimalista, inteligente, silenci
 
 Feito em Python com PyQt6. O motor por baixo é o Chromium, via QtWebEngine.
 
+### Marca
+
+O símbolo é **o monge dentro do ensō**: sentar, respirar, uma coisa de cada vez. A abertura do círculo guarda o selo.
+
+| Cor | Hex |
+|---|---|
+| Tinta | `#1A1A18` |
+| Papel | `#F1EDE4` |
+| Noite | `#141413` |
+| Selo | `#B8432F` |
+
+O desenho mora em `modo/logo.py`. Os ícones (`modo/assets/`) saem dele com `python scripts/gerar_icones.py` (precisa do `rsvg-convert`). Abaixo de 24 px o ensō sai e fica só o monge.
+
 ## Como rodar
 
 Você precisa do Python 3.10 ou mais novo.
@@ -104,7 +117,7 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 
 ### Visual
 
-A interface muda de tom ao longo do dia: clara de dia, mais quente depois das 19h e escura quando o sistema está em modo escuro. Para fixar um tema, mude `"tema"` em `config.json` para `"claro"`, `"noite"` ou `"escuro"`. O padrão é `"auto"`.
+A interface usa as cores da marca e muda de tom ao longo do dia: clara de dia, mais quente depois das 19h e escura quando o sistema está em modo escuro. Para fixar um tema, mude `"tema"` em `config.json` para `"claro"`, `"noite"` ou `"escuro"`. O padrão é `"auto"`.
 
 ### Outras regras do MODO
 
@@ -137,7 +150,8 @@ modo/
   pages.py           HTML da nova aba e da tela de pausa
   reader.py          script do modo leitura
   util.py            funções de endereço, domínio e formatação
-  assets/            ícone do app (.png, .ico, .icns)
+  logo.py            o símbolo da marca (monge no ensō) em SVG
+  assets/            ícones do app (.png, .ico, .icns, .svg)
   styles.py          paletas (claro, noite, escuro) e visual da interface
 tests/
   test_logica.py     testes da parte sem Qt

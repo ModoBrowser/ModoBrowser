@@ -5,6 +5,7 @@ from html import escape
 from urllib.parse import quote
 
 from . import PRINCIPIO, TAGLINE
+from .logo import SELO, mark_svg
 from .styles import PALETTES
 
 INTERNAL = "https://modo.local"
@@ -20,7 +21,7 @@ def _vars(theme: str) -> str:
 _CSS = """
 * { box-sizing: border-box; }
 body { margin:0; min-height:100vh; background:var(--bg); color:var(--fg);
-       font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+       font: 16px/1.6 'Jost', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
        display:flex; align-items:center; justify-content:center; }
 main { width:min(560px, 90vw); text-align:center; padding:48px 0; }
 h1 { font: 400 32px/1.3 Georgia, "Times New Roman", serif; margin:0 0 8px; }
@@ -37,8 +38,9 @@ a { color:inherit; }
 .list a:hover { background:var(--line); }
 .label { font-size:13px; color:var(--muted); text-align:left; margin:32px 0 0 4px; }
 kbd { border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:13px; }
-.brand { font-size:12px; letter-spacing:.4em; color:var(--muted); margin-bottom:56px; }
-.brand b { color:var(--fg); font-weight:600; letter-spacing:.5em; }
+.mark { display:block; margin:0 auto 14px; width:64px; height:64px; }
+.brand { font-size:12px; letter-spacing:.3em; color:var(--muted); margin-bottom:56px; }
+.brand b { display:block; color:var(--fg); font-weight:400; font-size:22px; letter-spacing:.42em; padding-left:.42em; margin-bottom:6px; }
 @keyframes surge { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
 main { animation: surge .6s ease-out both; }
 .eyebrow { font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); margin-bottom:14px; }
@@ -46,6 +48,11 @@ main { animation: surge .6s ease-out both; }
 .pill { display:inline-block; border:1px solid var(--line); border-radius:999px;
         padding:4px 14px; font-size:14px; color:var(--muted); margin-bottom:28px; }
 """
+
+
+def _mark(theme: str) -> str:
+    ink = PALETTES.get(theme, PALETTES["claro"])["fg"]
+    return mark_svg(ink, SELO).replace("<svg ", '<svg class="mark" role="img" aria-label="MODO" ', 1)
 
 
 def _greeting(hour: int) -> str:
@@ -79,7 +86,8 @@ def new_tab_html(intention: str | None, remaining: str | None, read_later: list[
 
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <title>Nova aba</title><style>{_vars(theme)}{_CSS}</style></head><body><main>
-<div class="brand"><b>MODO</b> &nbsp;·&nbsp; {escape(TAGLINE)}</div>
+{_mark(theme)}
+<div class="brand"><b>MODO</b>{escape(TAGLINE)}</div>
 {top}
 <h1>{_greeting(now.hour)}.</h1>
 <p>{now.strftime('%H:%M')} · Aperte <kbd>Ctrl</kbd> <kbd>K</kbd> para abrir um site ou um comando.</p>
