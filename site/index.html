@@ -158,6 +158,17 @@ kbd{background:var(--paper);color:var(--ink);border:1px solid var(--line2);borde
 .dl .btn-modo,.dl .btn-line{width:100%;margin-top:auto}
 .dl .alt{font-size:14px;margin-top:12px;text-align:center}
 
+/* Apoiar */
+.rs{font-size:20px;color:var(--soft)}
+#livre{max-width:180px;font-size:20px}
+.pix{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,3vw,32px);display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:28px;align-items:center}
+.pix-qr{background:#fff;border-radius:12px;padding:12px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:1px solid var(--line)}
+.pix-qr svg{width:100%;height:100%;display:block}
+.pix-qr .vazio{color:#6F6C65;font-size:14px;text-align:center;padding:12px}
+.pix-valor{font-size:32px;line-height:1.1;margin:4px 0 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pix-code{width:100%;resize:none;background:transparent;color:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}
+@media (max-width:560px){.pix{grid-template-columns:minmax(0,1fr)}.pix-qr{max-width:240px;margin:0 auto;width:100%}}
+
 /* Perguntas */
 .accordion{--bs-accordion-bg:transparent;--bs-accordion-color:var(--ink);--bs-accordion-border-color:var(--line);--bs-accordion-btn-color:var(--ink);--bs-accordion-active-bg:transparent;--bs-accordion-active-color:var(--ink);--bs-accordion-btn-focus-box-shadow:0 0 0 2px var(--seal);--bs-accordion-border-radius:0;--bs-accordion-inner-border-radius:0}
 .accordion-item{border-left:0;border-right:0}
@@ -196,6 +207,7 @@ footer a{color:var(--soft)}
         <li class="nav-item"><a class="nav-link" href="#como-funciona">Como funciona</a></li>
         <li class="nav-item"><a class="nav-link" href="#recursos">Recursos</a></li>
         <li class="nav-item"><a class="nav-link" href="#principio">Princípio</a></li>
+        <li class="nav-item"><a class="nav-link" href="#apoiar">Apoiar</a></li>
         <li class="nav-item"><a class="nav-link" href="#perguntas">Perguntas</a></li>
         <li class="nav-item ms-md-2 my-2 my-md-0"><a class="btn-modo" href="#baixar">Baixar</a></li>
       </ul>
@@ -359,7 +371,48 @@ footer a{color:var(--soft)}
   </div>
 </section>
 
-<section class="band paper" id="perguntas" aria-labelledby="t-faq">
+<section class="band paper" id="apoiar" aria-labelledby="t-apoiar">
+  <div class="wrap">
+    <div class="row g-4 g-lg-5 align-items-center">
+      <div class="col-lg-6">
+        <h2 id="t-apoiar">Apoie o MODO.</h2>
+        <p class="lead">O MODO não mostra anúncios nem vende seus dados. Se ele ajuda você a focar, contribua com qualquer valor para quem o desenvolve.</p>
+        <div class="form-label mt-4" id="valor-label">Escolha um valor</div>
+        <div class="chips" role="radiogroup" aria-labelledby="valor-label" id="valores">
+          <input type="radio" class="btn-check" name="valor" id="v10" value="10"><label class="chip" for="v10">R$ 10</label>
+          <input type="radio" class="btn-check" name="valor" id="v25" value="25" checked><label class="chip" for="v25">R$ 25</label>
+          <input type="radio" class="btn-check" name="valor" id="v50" value="50"><label class="chip" for="v50">R$ 50</label>
+          <input type="radio" class="btn-check" name="valor" id="vlivre" value="livre"><label class="chip" for="vlivre">Outro valor</label>
+        </div>
+        <div class="livre" id="livre-box" hidden>
+          <label class="form-label" for="livre">Valor em reais</label>
+          <div class="d-flex align-items-baseline gap-2"><span class="rs">R$</span><input class="form-control" id="livre" type="text" inputmode="decimal" placeholder="15,00" autocomplete="off"></div>
+          <div class="err" id="livre-erro" role="alert"></div>
+          <p class="small muted mb-0">Deixe em branco para escolher o valor no app do banco.</p>
+        </div>
+        <p class="small muted mt-3 mb-0">Doações são voluntárias e não liberam recursos extras: o MODO é o mesmo para todos.</p>
+        <a class="btn-line mt-4" id="doar-link" href="#" hidden>Doar com cartão ou PayPal</a>
+      </div>
+      <div class="col-lg-6">
+        <div class="pix" aria-live="polite">
+          <div class="pix-qr" id="pix-qr"></div>
+          <div class="pix-info">
+            <div class="step-name">PIX</div>
+            <div class="pix-valor" id="pix-valor">R$ 25,00</div>
+            <p class="small muted mb-3" id="pix-ajuda">Aponte a câmera do app do seu banco para o QR code, ou copie o código e cole na opção “PIX copia e cola”.</p>
+            <button class="btn-modo w-100" type="button" id="pix-copiar">Copiar código PIX</button>
+            <div class="status" id="pix-status"></div>
+            <label class="form-label mt-2" for="pix-code">Código PIX copia e cola</label>
+            <textarea class="pix-code" id="pix-code" rows="3" readonly></textarea>
+            <p class="small muted mt-2 mb-0" id="pix-chave"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="perguntas" aria-labelledby="t-faq">
   <div class="wrap">
     <div class="row g-4 g-lg-5">
       <div class="col-lg-4"><h2 id="t-faq">Perguntas.</h2></div>
@@ -377,7 +430,7 @@ footer a{color:var(--soft)}
       <span><span class="wordmark ms-0" style="color:var(--ink)">MODO</span> · Enter your focus mode.</span>
     </div>
     <div class="d-flex flex-wrap gap-4">
-      <a href="#como-funciona">Como funciona</a><a href="#baixar">Baixar</a>
+      <a href="#como-funciona">Como funciona</a><a href="#baixar">Baixar</a><a href="#apoiar">Apoiar</a>
       <a href="https://github.com/joaobaptista/navegador">Código no GitHub</a>
     </div>
     <div class="w-100 small">© 2026 MODO. Um navegador para fazer uma coisa de cada vez.</div>
@@ -385,6 +438,18 @@ footer a{color:var(--soft)}
 </footer>
 
 <script src="vendor/bootstrap.bundle.min.js"></script>
+<script src="vendor/qrcode.min.js"></script>
+<script>
+/* ===== Doações: preencha aqui =====
+   pix.chave:  sua chave PIX (e-mail, telefone com +55, CPF/CNPJ só números, ou chave aleatória)
+   pix.nome:   nome de quem recebe, como aparece no banco (até 25 letras)
+   pix.cidade: cidade de quem recebe (até 15 letras)
+   link:       opcional, página para doar com cartão/PayPal (GitHub Sponsors, Ko-fi, PayPal...) */
+const APOIO = {
+  pix: { chave: '', nome: '', cidade: '' },
+  link: ''
+};
+</script>
 <script>
 {
   const REL = 'https://github.com/joaobaptista/navegador/releases';
@@ -429,12 +494,13 @@ footer a{color:var(--soft)}
     </div></div>`).join('');
 
   const faq = [
-    ['O Windows avisou que o app não é reconhecido. É seguro?', 'O aviso aparece porque o MODO ainda não tem assinatura digital paga. Clique em “Mais informações” e depois em “Executar assim mesmo”. O código do app é aberto e está no GitHub.'],
+    ['O Windows avisou que o app não é reconhecido. É seguro?', 'O aviso aparece porque o MODO ainda não tem assinatura digital paga. Clique em “Mais informações” e depois em “Executar assim mesmo”.'],
     ['Como abro no Mac pela primeira vez?', 'Arraste o MODO para Aplicativos, clique nele com o botão direito e escolha “Abrir”. Se o Mac disser que o app está danificado, rode no Terminal: <code>xattr -cr /Applications/MODO.app</code>.'],
     ['Funciona no Mac com chip M1, M2, M3 ou M4?', 'Sim. A versão atual é feita para Macs Intel e roda nos Macs com chip M pelo Rosetta, que o macOS oferece instalar na primeira abertura.'],
     ['Como instalo no Linux?', 'Extraia o arquivo e rode <code>./MODO/instalar.sh</code>. O MODO aparece no menu de aplicativos e pode ser aberto com o comando <code>modo</code>. Algumas distribuições precisam do pacote <code>libxcb-cursor0</code>.'],
     ['Onde ficam os meus dados?', 'No seu computador, na pasta <code>.modo</code> da sua pasta pessoal: configurações, fila de leitura e o histórico das sessões. Nada vai para um servidor do MODO.'],
     ['Posso mudar a lista de distrações e o limite de abas?', 'Sim. Na barra de comandos (Ctrl+K), escolha “Abrir configurações” e edite o arquivo <code>config.json</code>. Lá também ficam o buscador padrão e o tema.'],
+    ['Como posso apoiar o desenvolvimento?', 'Com uma doação por PIX, de qualquer valor, na seção <a href="#apoiar">Apoie o MODO</a>. É voluntária e não muda nada no app.'],
     ['Qual motor ele usa?', 'O Chromium, o mesmo motor do Google Chrome, por meio do QtWebEngine. Os sites funcionam como você espera.'],
   ];
   document.getElementById('faq').innerHTML = faq.map(([q, a], i) => `
@@ -470,6 +536,79 @@ footer a{color:var(--soft)}
     clearInterval(timer); tick(); timer = setInterval(tick, 1000);
     status.textContent = `Modo foco ativado por ${min} min.`;
   });
+
+  /* PIX: código "copia e cola" (padrão BR Code do Banco Central) e QR gerado na página */
+  const campo = (id, v) => id + String(v.length).padStart(2, '0') + v;
+  const crc16 = t => {
+    let c = 0xFFFF;
+    for (const b of new TextEncoder().encode(t)) {
+      c ^= b << 8;
+      for (let i = 0; i < 8; i++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF;
+    }
+    return c.toString(16).toUpperCase().padStart(4, '0');
+  };
+  const limpa = (t, n) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase().trim().slice(0, n);
+  const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const pixCode = valor => {
+    let t = campo('00', '01') + campo('26', campo('00', 'br.gov.bcb.pix') + campo('01', APOIO.pix.chave.trim()))
+      + campo('52', '0000') + campo('53', '986');
+    if (valor) t += campo('54', valor.toFixed(2));
+    t += campo('58', 'BR') + campo('59', limpa(APOIO.pix.nome, 25) || 'MODO') + campo('60', limpa(APOIO.pix.cidade, 15) || 'BRASIL')
+      + campo('62', campo('05', '***')) + '6304';
+    return t + crc16(t);
+  };
+  const qrSvg = text => {
+    const q = new QRCode(-1, QRErrorCorrectLevel.M);
+    q.addData(text); q.make();
+    const n = q.getModuleCount(); let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    return `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR code do PIX"><path d="${d}" fill="#141413"/></svg>`;
+  };
+
+  const qrBox = document.getElementById('pix-qr');
+  const valorEl = document.getElementById('pix-valor');
+  const codeEl = document.getElementById('pix-code');
+  const copyBtn = document.getElementById('pix-copiar');
+  const pixStatus = document.getElementById('pix-status');
+  const chaveEl = document.getElementById('pix-chave');
+  const livreBox = document.getElementById('livre-box');
+  const livre = document.getElementById('livre');
+  const livreErro = document.getElementById('livre-erro');
+  const temChave = APOIO.pix.chave.trim().length > 0;
+
+  const valorEscolhido = () => {
+    const sel = document.querySelector('input[name=valor]:checked').value;
+    if (sel !== 'livre') return +sel;
+    const t = livre.value.trim().replace(/\./g, '').replace(',', '.');
+    if (!t) return 0;
+    const v = Number(t);
+    return Number.isFinite(v) && v > 0 && v <= 99999 ? Math.round(v * 100) / 100 : NaN;
+  };
+  const atualizaPix = () => {
+    livreBox.hidden = document.querySelector('input[name=valor]:checked').value !== 'livre';
+    const v = valorEscolhido();
+    livreErro.textContent = Number.isNaN(v) ? 'Digite um valor válido, como 15,00.' : '';
+    if (Number.isNaN(v)) return;
+    valorEl.textContent = v ? brl(v) : 'Valor livre';
+    pixStatus.textContent = '';
+    if (!temChave) {
+      qrBox.innerHTML = '<div class="vazio">O QR code aparece aqui quando a chave PIX for configurada.</div>';
+      codeEl.value = ''; copyBtn.disabled = true; chaveEl.textContent = '';
+      return;
+    }
+    const code = pixCode(v);
+    codeEl.value = code; copyBtn.disabled = false;
+    try { qrBox.innerHTML = qrSvg(code); } catch (e) { qrBox.innerHTML = '<div class="vazio">Use o código abaixo no PIX copia e cola.</div>'; }
+    chaveEl.textContent = `Chave PIX: ${APOIO.pix.chave.trim()}` + (APOIO.pix.nome ? ` · ${APOIO.pix.nome}` : '');
+  };
+  document.querySelectorAll('input[name=valor]').forEach(r => r.addEventListener('change', () => { atualizaPix(); if (r.value === 'livre' && r.checked) livre.focus(); }));
+  livre.addEventListener('input', atualizaPix);
+  copyBtn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(codeEl.value); pixStatus.textContent = 'Código copiado. Cole no app do banco, em PIX copia e cola.'; }
+    catch (e) { codeEl.focus(); codeEl.select(); pixStatus.textContent = 'Selecionei o código: copie com Ctrl+C (ou ⌘+C).'; }
+  });
+  if (APOIO.link.trim()) { const a = document.getElementById('doar-link'); a.href = APOIO.link.trim(); a.hidden = false; }
+  atualizaPix();
 
   const ans = [...document.querySelectorAll('#ans button')];
   const note = document.getElementById('ans-note');
