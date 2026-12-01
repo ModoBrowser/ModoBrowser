@@ -54,7 +54,8 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    # Publica mesmo se um dos sistemas falhar (ex.: fila de Mac lotada no GitHub).
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -65,4 +66,17 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          name: MODO ${{ github.ref_name }}
+          body: |
+            **MODO — Enter your focus mode.**
+            Um navegador para fazer uma coisa de cada vez.
+
+            | Sistema | Arquivo |
+            |---|---|
+            | Windows | `MODO-Setup-windows.exe` (instalador) ou `MODO-windows.zip` (portátil) |
+            | Mac com chip M (M1, M2, M3, M4…) | `MODO-macos-arm64.dmg` |
+            | Mac Intel (também roda nos Macs com chip M) | `MODO-macos-x86_64.dmg` |
+            | Linux | `MODO-linux.tar.gz` (extraia e rode `./MODO/instalar.sh`) |
+
+            Na primeira abertura, o Windows e o Mac podem avisar que o app não tem assinatura digital. Veja como liberar no README.
           files: arquivos/*
