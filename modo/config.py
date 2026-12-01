@@ -7,6 +7,7 @@ from pathlib import Path
 
 DEFAULTS = {
     "busca": "https://www.google.com/search?q=",
+    "tema": "auto",  # auto, claro, noite ou escuro
     "max_abas": 5,
     "arquivar_apos_horas": 6,
     "minutos_permitidos": 5,

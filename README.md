@@ -96,11 +96,15 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 
 ### Uma sessão: Enter, Focus, Reflect
 
-1. **Enter**: escreva sua intenção ("terminar o relatório") e escolha 25, 50 ou 90 minutos.
-2. **Focus**: a intenção e o cronômetro ficam numa faixa discreta no topo.
-3. Ao abrir um site da lista de distrações, aparece uma tela calma com três opções: voltar ao foco, guardar para depois ou liberar por 5 minutos.
-4. Notificações de sites ficam guardadas e aparecem só no resumo.
-5. **Reflect**: no fim, um resumo mostra o tempo em cada site e quantas distrações você evitou.
+1. **Enter**: uma tela calma cobre a janela e pergunta qual é a sua intenção agora. Você escolhe 25, 50 ou 90 minutos e entra.
+2. **Focus**: a intenção e o cronômetro ficam numa faixa discreta no topo, com uma linha fina que avança conforme o tempo passa.
+3. Ao abrir um site da lista de distrações, aparece uma tela de pausa com três opções: voltar ao foco, guardar para depois ou liberar por 5 minutos.
+4. Notificações de sites ficam guardadas até o fim da sessão.
+5. **Reflect**: no fim, uma tela mostra onde o tempo foi, quantas distrações você evitou e pergunta "Você fez o que pretendia?". A resposta fica guardada no histórico.
+
+### Visual
+
+A interface muda de tom ao longo do dia: clara de dia, mais quente depois das 19h e escura quando o sistema está em modo escuro. Para fixar um tema, mude `"tema"` em `config.json` para `"claro"`, `"noite"` ou `"escuro"`. O padrão é `"auto"`.
 
 ### Outras regras do MODO
 
@@ -111,9 +115,9 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 
 Na primeira execução é criada a pasta `~/.modo` (no Windows, `C:\Users\<você>\.modo`) com:
 
-- `config.json`: buscador, limite de abas, horas até arquivar, minutos de liberação e a lista de distrações
+- `config.json`: tema, buscador, limite de abas, horas até arquivar, minutos de liberação e a lista de distrações
 - `ler_depois.json`: sua fila de leitura
-- `sessoes.json`: histórico das sessões de foco
+- `sessoes.json`: histórico das sessões de foco, com a resposta do Reflect
 
 Pela barra de comandos, "Abrir configurações" abre o `config.json`. Reinicie o MODO depois de editar. Para guardar os dados em outro lugar, defina a variável de ambiente `MODO_HOME`.
 
@@ -127,14 +131,14 @@ packaging/           instalador do Windows (Inno Setup) e atalho do Linux
 .github/workflows/   automação que gera os três executáveis no GitHub
 modo/
   window.py          janela principal: abas, navegação, bloqueio, sessão, atalhos
-  widgets.py         barra lateral, barra de comandos, aviso, diálogos
+  widgets.py         barra lateral, barra de comandos, aviso, telas Enter e Reflect
   session.py         lógica da sessão de foco (sem Qt)
   config.py          leitura e gravação dos arquivos em ~/.modo
   pages.py           HTML da nova aba e da tela de pausa
   reader.py          script do modo leitura
   util.py            funções de endereço, domínio e formatação
   assets/            ícone do app (.png, .ico, .icns)
-  styles.py          visual da interface (QSS)
+  styles.py          paletas (claro, noite, escuro) e visual da interface
 tests/
   test_logica.py     testes da parte sem Qt
 ```
@@ -143,7 +147,6 @@ As páginas internas usam links `https://modo.local/acao/...`. Esses links nunca
 
 ## Próximos passos sugeridos
 
-- Tema noturno que escurece e esquenta a interface depois das 19h
 - Pré-visualização de link com Shift+clique
 - Bloqueio de anúncios (lista de filtros com `QWebEngineUrlRequestInterceptor`)
 - Gerenciador de downloads (`QWebEngineProfile.downloadRequested`)

@@ -1,16 +1,14 @@
-"""Componentes da interface: barra lateral, barra de comandos, aviso e diálogos."""
+"""Componentes da interface: barra lateral, barra de comandos, aviso e as telas Enter e Reflect."""
 
-from datetime import datetime
-from html import escape
 from typing import Callable
 
 from PyQt6.QtCore import QEvent, Qt, QTimer
 from PyQt6.QtWidgets import (
-    QButtonGroup, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QPushButton, QToolButton, QVBoxLayout, QWidget,
+    QButtonGroup, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit, QListWidget,
+    QListWidgetItem, QProgressBar, QPushButton, QToolButton, QVBoxLayout, QWidget,
 )
 
-from . import PRINCIPIO
+from . import PRINCIPIO, TAGLINE
 from .util import fmt_duration, normalize
 
 Entry = tuple[str, str, Callable[[], None]]  # (texto, dica à direita, ação)
@@ -209,108 +207,183 @@ def filter_entries(text: str, entries: list[Entry]) -> list[Entry]:
 
 
 # ---------------------------------------------------------------------------
-# Diálogos
+# Telas inteiras: Enter (começo da sessão) e Reflect (fim da sessão)
 # ---------------------------------------------------------------------------
-class SessionDialog(QDialog):
-    """Pergunta a intenção e a duração antes de começar."""
+def _clear(layout: QLayout) -> None:
+    while layout.count():
+        item = layout.takeAt(0)
+        if item.widget():
+            item.widget().deleteLater()
+        elif item.layout():
+            _clear(item.layout())
 
-    def __init__(self, parent: QWidget):
+
+class _Screen(QFrame):
+    """Cobre a janela com uma coluna central e silenciosa."""
+
+    def __init__(self, parent: QWidget, footer: str):
         super().__init__(parent)
-        self.setWindowTitle("MODO · Enter")
-        self.setMinimumWidth(420)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(28, 24, 28, 24)
-        lay.setSpacing(10)
+        self.setObjectName("screen")
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(24, 28, 24, 28)
+        brand = QLabel("MODO", objectName="brand", alignment=Qt.AlignmentFlag.AlignCenter)
+        outer.addWidget(brand)
+        outer.addStretch(1)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        column = QWidget()
+        column.setMaximumWidth(480)
+        column.setMinimumWidth(320)
+        self.col = QVBoxLayout(column)
+        self.col.setContentsMargins(0, 0, 0, 0)
+        self.col.setSpacing(10)
+        row.addWidget(column, 4)
+        row.addStretch(1)
+        outer.addLayout(row)
+        outer.addStretch(1)
+        foot = QLabel(footer, objectName="principle", alignment=Qt.AlignmentFlag.AlignCenter)
+        foot.setWordWrap(True)
+        outer.addWidget(foot)
+        self.hide()
 
-        lay.addWidget(QLabel("ENTER", objectName="eyebrow"))
-        lay.addWidget(QLabel("Qual é a sua intenção agora?", objectName="dialogTitle"))
-        self.intention = QLineEdit(placeholderText="Terminar o relatório")
-        self.intention.textChanged.connect(lambda _: self.error.setText(""))
-        lay.addWidget(self.intention)
+    def cover(self) -> None:
+        self.setGeometry(self.parentWidget().rect())
+        self.show()
+        self.raise_()
+
+    def _title(self, eyebrow: str, title: str) -> None:
+        self.col.addWidget(QLabel(eyebrow, objectName="eyebrow"))
+        t = QLabel(title, objectName="screenTitle")
+        t.setWordWrap(True)
+        self.col.addWidget(t)
+
+
+class EnterScreen(_Screen):
+    """Enter: a sessão começa com uma intenção."""
+
+    def __init__(self, parent: QWidget, on_enter: Callable[[str, int], None], on_cancel: Callable[[], None]):
+        super().__init__(parent, TAGLINE)
+        self.on_enter, self.on_cancel = on_enter, on_cancel
+
+        self._title("ENTER", "Qual é a sua intenção agora?")
+        self.col.addSpacing(8)
+        self.edit = QLineEdit(placeholderText="Terminar o relatório")
+        self.edit.returnPressed.connect(self._submit)
+        self.edit.textChanged.connect(lambda _: self.error.setText(""))
+        self.col.addWidget(self.edit)
         self.error = QLabel(objectName="error")
-        lay.addWidget(self.error)
+        self.col.addWidget(self.error)
 
-        lay.addWidget(QLabel("Duração", objectName="muted"))
+        self.col.addWidget(QLabel("Por quanto tempo?", objectName="muted"))
         row = QHBoxLayout()
         self.group = QButtonGroup(self)
         for minutes in (25, 50, 90):
-            b = QPushButton(f"{minutes} min", checkable=True)
+            b = QPushButton(f"{minutes} min", objectName="choice", checkable=True)
             b.setProperty("minutes", minutes)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
             self.group.addButton(b)
             row.addWidget(b)
             if minutes == 50:
                 b.setChecked(True)
-        lay.addLayout(row)
+        row.addStretch(1)
+        self.col.addLayout(row)
 
-        lay.addSpacing(10)
-        buttons = QHBoxLayout()
-        cancel = QPushButton("Cancelar")
-        cancel.clicked.connect(self.reject)
-        start = QPushButton("Entrar", objectName="primary")
-        start.setDefault(True)
-        start.clicked.connect(self._accept)
-        buttons.addStretch()
-        buttons.addWidget(cancel)
-        buttons.addWidget(start)
-        lay.addLayout(buttons)
+        self.col.addSpacing(18)
+        enter = QPushButton("Entrar", objectName="primary")
+        enter.setCursor(Qt.CursorShape.PointingHandCursor)
+        enter.clicked.connect(self._submit)
+        later = QPushButton("Agora não", objectName="quiet")
+        later.clicked.connect(self.cancel)
+        self.col.addWidget(enter)
+        self.col.addWidget(later)
 
-    def _accept(self) -> None:
-        if not self.intention.text().strip():
-            self.error.setText("Escreva sua intenção para começar.")
-            self.intention.setFocus()
+    def open(self) -> None:
+        self.edit.clear()
+        self.error.setText("")
+        self.cover()
+        self.edit.setFocus()
+
+    def cancel(self) -> None:
+        self.hide()
+        self.on_cancel()
+
+    def _submit(self) -> None:
+        intention = self.edit.text().strip()
+        if not intention:
+            self.error.setText("Escreva sua intenção para entrar.")
+            self.edit.setFocus()
             return
-        self.accept()
-
-    def values(self) -> tuple[str, int]:
-        return self.intention.text().strip(), int(self.group.checkedButton().property("minutes"))
+        self.hide()
+        self.on_enter(intention, int(self.group.checkedButton().property("minutes")))
 
 
-class SummaryDialog(QDialog):
-    """Espelho da sessão: sem culpa, só os números."""
+class ReflectScreen(_Screen):
+    """Reflect: um resumo honesto, sem culpa, e uma pergunta."""
 
-    def __init__(self, parent: QWidget, s: dict):
-        super().__init__(parent)
-        self.setWindowTitle("MODO · Reflect")
-        self.setMinimumWidth(440)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(28, 24, 28, 24)
-        lay.setSpacing(8)
+    ANSWERS = (("sim", "Sim"), ("em_parte", "Em parte"), ("nao", "Não"))
 
-        title = "Sessão concluída" if s["completa"] else "Sessão encerrada"
-        lay.addWidget(QLabel("REFLECT", objectName="eyebrow"))
-        lay.addWidget(QLabel(title, objectName="dialogTitle"))
-        lay.addWidget(QLabel(
-            f"“{escape(s['intencao'])}” · {fmt_duration(s['duracao_s'])} de {s['planejado_min']} min",
-            objectName="muted"))
+    def __init__(self, parent: QWidget, on_done: Callable[[str | None], None]):
+        super().__init__(parent, PRINCIPIO)
+        self.on_done = on_done
 
-        rows = "".join(
-            f"<tr><td style='padding:3px 24px 3px 0'>{escape(h)}</td>"
-            f"<td align='right'>{fmt_duration(sec)}</td></tr>"
-            for h, sec in s["sites"]
-        ) or "<tr><td>Nenhum site visitado</td></tr>"
-        body = QLabel(f"<p><b>Onde o tempo foi</b></p><table>{rows}</table>")
-        body.setTextFormat(Qt.TextFormat.RichText)
-        lay.addWidget(body)
+    def open(self, s: dict) -> None:
+        _clear(self.col)
+        self._title("REFLECT", "Sessão concluída." if s["completa"] else "Sessão encerrada.")
+        sub = QLabel(f"“{s['intencao']}”  ·  {fmt_duration(s['duracao_s'])} de {s['planejado_min']} min",
+                     objectName="muted")
+        sub.setWordWrap(True)
+        self.col.addWidget(sub)
+        self.col.addSpacing(16)
 
+        self.col.addWidget(QLabel("Onde o tempo foi", objectName="muted"))
+        sites = s["sites"]
+        if not sites:
+            self.col.addWidget(QLabel("Nenhum site visitado.", objectName="siteName"))
+        top = max((sec for _, sec in sites), default=1) or 1
+        for host, sec in sites:
+            row = QHBoxLayout()
+            name = QLabel(objectName="siteName")
+            name.setFixedWidth(170)
+            name.setText(name.fontMetrics().elidedText(host, Qt.TextElideMode.ElideRight, 166))
+            bar = QProgressBar(objectName="siteBar", textVisible=False)
+            bar.setRange(0, int(top))
+            bar.setValue(int(sec))
+            bar.setFixedHeight(6)
+            when = QLabel(fmt_duration(sec), objectName="siteTime")
+            when.setFixedWidth(78)
+            when.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            row.addWidget(name)
+            row.addWidget(bar, 1)
+            row.addWidget(when)
+            self.col.addLayout(row)
+
+        self.col.addSpacing(10)
         n = s["distracoes_evitadas"]
-        lay.addWidget(QLabel(
-            f"{n} distração evitada" if n == 1 else f"{n} distrações evitadas"))
-
+        self.col.addWidget(QLabel(f"{n} distração evitada" if n == 1 else f"{n} distrações evitadas",
+                                  objectName="siteName"))
         notes = s["notificacoes"]
         if notes:
-            text = "<p><b>Notificações guardadas durante a sessão</b></p>" + "".join(
-                f"<p>{escape(t)} — <span style='color:#8a877f'>{escape(m)}</span></p>"
-                for t, m in notes[-8:])
-            n_label = QLabel(text)
-            n_label.setTextFormat(Qt.TextFormat.RichText)
-            n_label.setWordWrap(True)
-            lay.addWidget(n_label)
+            titles = ", ".join(dict.fromkeys(t for t, _ in notes))
+            held = QLabel(f"{len(notes)} notificação(ões) guardada(s): {titles}", objectName="siteName")
+            held.setWordWrap(True)
+            self.col.addWidget(held)
 
-        close = QPushButton("Fechar", objectName="primary")
-        close.clicked.connect(self.accept)
-        lay.addSpacing(8)
-        lay.addWidget(close)
-        lay.addWidget(QLabel(datetime.now().strftime("Encerrada às %H:%M"), objectName="muted"))
-        principle = QLabel(PRINCIPIO, objectName="muted")
-        principle.setWordWrap(True)
-        lay.addWidget(principle)
+        self.col.addSpacing(22)
+        self.col.addWidget(QLabel("Você fez o que pretendia?", objectName="muted"))
+        row = QHBoxLayout()
+        for key, label in self.ANSWERS:
+            b = QPushButton(label, objectName="choice")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _=False, k=key: self.finish(k))
+            row.addWidget(b)
+        row.addStretch(1)
+        self.col.addLayout(row)
+        skip = QPushButton("Continuar sem responder", objectName="quiet")
+        skip.clicked.connect(lambda: self.finish(None))
+        self.col.addSpacing(6)
+        self.col.addWidget(skip)
+        self.cover()
+
+    def finish(self, answer: str | None) -> None:
+        self.hide()
+        self.on_done(answer)

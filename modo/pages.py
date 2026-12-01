@@ -5,15 +5,19 @@ from html import escape
 from urllib.parse import quote
 
 from . import PRINCIPIO, TAGLINE
+from .styles import PALETTES
 
 INTERNAL = "https://modo.local"
 
+def _vars(theme: str) -> str:
+    """Variáveis de cor da página, iguais às da interface do app."""
+    p = PALETTES.get(theme, PALETTES["claro"])
+    scheme = "dark" if theme == "escuro" else "light"
+    return (f":root {{ color-scheme:{scheme}; --bg:{p['bg']}; --fg:{p['fg']}; --muted:{p['muted']}; "
+            f"--line:{p['line']}; --card:{p['surface']}; --accent:{p['accent']}; }}")
+
+
 _CSS = """
-:root { color-scheme: light dark; --bg:#f5f3ee; --fg:#2b2a27; --muted:#8a877f;
-        --line:#e4e0d6; --card:#fffdf9; --accent:#5f7a61; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg:#1c1b19; --fg:#e8e5de; --muted:#8f8b82; --line:#33312d;
-          --card:#242320; --accent:#8fae90; } }
 * { box-sizing: border-box; }
 body { margin:0; min-height:100vh; background:var(--bg); color:var(--fg);
        font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -33,8 +37,10 @@ a { color:inherit; }
 .list a:hover { background:var(--line); }
 .label { font-size:13px; color:var(--muted); text-align:left; margin:32px 0 0 4px; }
 kbd { border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:13px; }
-.brand { font-size:13px; letter-spacing:.32em; color:var(--muted); margin-bottom:40px; }
-.brand b { color:var(--fg); font-weight:600; }
+.brand { font-size:12px; letter-spacing:.4em; color:var(--muted); margin-bottom:56px; }
+.brand b { color:var(--fg); font-weight:600; letter-spacing:.5em; }
+@keyframes surge { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+main { animation: surge .6s ease-out both; }
 .eyebrow { font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); margin-bottom:14px; }
 .principle { font-size:13px; color:var(--muted); margin-top:48px; }
 .pill { display:inline-block; border:1px solid var(--line); border-radius:999px;
@@ -53,7 +59,7 @@ def _greeting(hour: int) -> str:
 
 
 def new_tab_html(intention: str | None, remaining: str | None, read_later: list[dict],
-                 now: datetime | None = None) -> str:
+                 now: datetime | None = None, theme: str = "claro") -> str:
     now = now or datetime.now()
     if intention:
         top = f'<div class="pill">{escape(intention)} · faltam {escape(remaining or "")}</div>'
@@ -72,7 +78,7 @@ def new_tab_html(intention: str | None, remaining: str | None, read_later: list[
         items = f'<div class="label">Para ler depois</div><div class="list">{links}</div>'
 
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<title>Nova aba</title><style>{_CSS}</style></head><body><main>
+<title>Nova aba</title><style>{_vars(theme)}{_CSS}</style></head><body><main>
 <div class="brand"><b>MODO</b> &nbsp;·&nbsp; {escape(TAGLINE)}</div>
 {top}
 <h1>{_greeting(now.hour)}.</h1>
@@ -82,10 +88,11 @@ def new_tab_html(intention: str | None, remaining: str | None, read_later: list[
 </main></body></html>"""
 
 
-def block_html(host: str, target_url: str, intention: str, remaining: str, allow_minutes: int) -> str:
+def block_html(host: str, target_url: str, intention: str, remaining: str, allow_minutes: int,
+               theme: str = "claro") -> str:
     q = quote(target_url, safe="")
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<title>Uma pausa</title><style>{_CSS}</style></head><body><main>
+<title>Uma pausa</title><style>{_vars(theme)}{_CSS}</style></head><body><main>
 <div class="eyebrow">Focus</div>
 <h1>{escape(host)} ajuda em “{escape(intention)}”?</h1>
 <p>Faltam {escape(remaining)} da sua sessão.</p>

@@ -7,6 +7,7 @@ from datetime import datetime
 from modo.config import Store
 from modo.pages import block_html, new_tab_html
 from modo.session import FocusSession
+from modo.styles import PALETTES, build_style, pick_palette
 from modo.util import fmt_clock, fmt_duration, host_of, is_listed, normalize, to_url
 
 SEARCH = "https://www.google.com/search?q="
@@ -107,6 +108,31 @@ class TestPaginas(unittest.TestCase):
         html = new_tab_html("Relatório", "12:00", [], now=datetime(2026, 1, 1, 21, 0))
         self.assertIn("Boa noite", html)
         self.assertNotIn("/acao/sessao", html)
+
+
+class TestTema(unittest.TestCase):
+    def test_escolha_automatica(self):
+        self.assertEqual(pick_palette("auto", False, 10), "claro")
+        self.assertEqual(pick_palette("auto", False, 21), "noite")
+        self.assertEqual(pick_palette("auto", False, 3), "noite")
+        self.assertEqual(pick_palette("auto", True, 10), "escuro")
+        self.assertEqual(pick_palette("claro", True, 23), "claro")  # preferência manda
+        self.assertEqual(pick_palette("qualquer", False, 12), "claro")
+
+    def test_paletas_completas(self):
+        keys = set(PALETTES["claro"])
+        for name, pal in PALETTES.items():
+            self.assertEqual(set(pal), keys, name)
+            qss = build_style(name)
+            self.assertNotIn("$", qss)
+            self.assertIn(pal["bg"], qss)
+
+    def test_paginas_seguem_o_tema(self):
+        html = new_tab_html(None, None, [], theme="escuro")
+        self.assertIn(PALETTES["escuro"]["bg"], html)
+        self.assertIn("color-scheme:dark", html)
+        html = block_html("x.com", "https://x.com", "Ler", "05:00", 5, theme="noite")
+        self.assertIn(PALETTES["noite"]["bg"], html)
 
 
 if __name__ == "__main__":

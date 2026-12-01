@@ -1,9 +1,10 @@
 """Janela principal do MODO."""
 
 import time
+from datetime import datetime
 
 from PyQt6.QtCore import QTimer, QUrl, QUrlQuery, Qt
-from PyQt6.QtGui import QCursor, QDesktopServices, QKeySequence, QShortcut
+from PyQt6.QtGui import QCursor, QDesktopServices, QGuiApplication, QKeySequence, QShortcut
 from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
@@ -16,7 +17,8 @@ from .pages import INTERNAL, block_html, new_tab_html
 from .reader import READER_JS
 from .session import FocusSession
 from .util import fmt_clock, host_of, to_url
-from .widgets import CommandPalette, SessionDialog, Sidebar, SummaryDialog, Toast, filter_entries
+from .styles import build_style, pick_palette
+from .widgets import CommandPalette, EnterScreen, ReflectScreen, Sidebar, Toast, filter_entries
 
 INTERNAL_HOST = "modo.local"
 
@@ -97,6 +99,9 @@ class MainWindow(QMainWindow):
         self.session: FocusSession | None = None
         self.tabs: list[Tab] = []
         self.sidebar_pinned = False
+        self.theme = ""
+        self._pending_summary: dict | None = None  # sessão encerrada aguardando o Reflect
+        self.apply_theme()
 
         # O perfil pertence ao aplicativo, para ser destruído depois das páginas.
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -126,17 +131,26 @@ class MainWindow(QMainWindow):
         bar.addWidget(end_btn)
         self.focus_bar.hide()
 
+        # Linha fina que avança conforme a sessão passa
+        self.session_progress = QProgressBar(objectName="sessionProgress", textVisible=False)
+        self.session_progress.setRange(0, 1000)
+        self.session_progress.setFixedHeight(2)
+        self.session_progress.hide()
+
         self.loading = QProgressBar(objectName="loading", textVisible=False)
         self.loading.setFixedHeight(2)
         self.loading.hide()
 
         self.stack = QStackedWidget()
         col.addWidget(self.focus_bar)
+        col.addWidget(self.session_progress)
         col.addWidget(self.loading)
         col.addWidget(self.stack, 1)
 
         self.sidebar = Sidebar(self.container, self)
         self.palette = CommandPalette(self.container, self._palette_entries)
+        self.enter_screen = EnterScreen(self.container, self._begin_session, self._focus_page)
+        self.reflect_screen = ReflectScreen(self.container, self._finish_reflect)
         self.toast = Toast(self.container)
 
         self._setup_shortcuts()
@@ -147,6 +161,11 @@ class MainWindow(QMainWindow):
         self._edge.start()
         self._archiver = QTimer(self, interval=60_000, timeout=self._auto_archive)
         self._archiver.start()
+        self._theme_timer = QTimer(self, interval=5 * 60_000, timeout=self.apply_theme)
+        self._theme_timer.start()
+        hints = QGuiApplication.styleHints()
+        if hasattr(hints, "colorSchemeChanged"):
+            hints.colorSchemeChanged.connect(lambda _: self.apply_theme())
 
         self.new_tab(to_url(start_url, self.store.config["busca"]) if start_url else None)
 
@@ -157,8 +176,8 @@ class MainWindow(QMainWindow):
         def sc(keys: str, fn):
             QShortcut(QKeySequence(keys), self).activated.connect(fn)
 
-        sc("Ctrl+K", lambda: self.palette.open())
-        sc("Ctrl+L", lambda: self.palette.open(self._current_url_text()))
+        sc("Ctrl+K", lambda: self._screen_open() or self.palette.open())
+        sc("Ctrl+L", lambda: self._screen_open() or self.palette.open(self._current_url_text()))
         sc("Ctrl+T", lambda: self.new_tab())
         sc("Ctrl+W", lambda: self.close_tab(self.current_tab()))
         sc("Ctrl+B", self.toggle_sidebar_pin)
@@ -174,8 +193,20 @@ class MainWindow(QMainWindow):
         sc("Ctrl+Shift+Tab", lambda: self._cycle_tab(-1))
         sc("Esc", self._escape)
 
+    def _screen_open(self) -> bool:
+        return self.enter_screen.isVisible() or self.reflect_screen.isVisible()
+
+    def _focus_page(self) -> None:
+        tab = self.current_tab()
+        if tab:
+            tab.view.setFocus()
+
     def _escape(self) -> None:
-        if self.palette.isVisible():
+        if self.enter_screen.isVisible():
+            self.enter_screen.cancel()
+        elif self.reflect_screen.isVisible():
+            self.reflect_screen.finish(None)
+        elif self.palette.isVisible():
             self.palette.hide()
         elif self.sidebar.isVisible():
             self.sidebar_pinned = False
@@ -321,6 +352,7 @@ class MainWindow(QMainWindow):
             s.intention if s else None,
             fmt_clock(s.remaining()) if s else None,
             self.store.read_later,
+            theme=self.theme,
         )
         page.setHtml(html, QUrl(f"{INTERNAL}/nova-aba"))
 
@@ -386,31 +418,52 @@ class MainWindow(QMainWindow):
         else:
             self.start_session()
 
+    # Enter ------------------------------------------------------------
     def start_session(self) -> None:
-        if self.session:
+        if self.session or self._screen_open():
             return
-        dlg = SessionDialog(self)
-        if not dlg.exec():
-            return
-        intention, minutes = dlg.values()
+        self.palette.hide()
+        self.sidebar_pinned = False
+        self.sidebar.hide()
+        self.enter_screen.open()
+
+    def _begin_session(self, intention: str, minutes: int) -> None:
         self.session = FocusSession(intention, minutes)
         self.focus_bar.show()
+        self.session_progress.show()
         self._update_focus_bar()
         self.sidebar.refresh()
         for tab in self.tabs:
             if tab.is_internal():
                 self.show_new_tab(tab.page)
+        self._focus_page()
         self.toast.show_message(f"Modo foco ativado por {minutes} min. Bom trabalho.")
 
+    # Reflect ----------------------------------------------------------
     def end_session(self) -> None:
         if not self.session:
             return
         summary = self.session.summary()
         self.session = None
         self.focus_bar.hide()
+        self.session_progress.hide()
+        self.palette.hide()
+        self.sidebar_pinned = False
+        self.sidebar.hide()
         self.sidebar.refresh()
-        self.store.log_session(summary)
-        SummaryDialog(self, summary).exec()
+        for tab in self.tabs:
+            if tab.is_internal():
+                self.show_new_tab(tab.page)
+        self._pending_summary = summary
+        self.reflect_screen.open(summary)
+
+    def _finish_reflect(self, answer: str | None) -> None:
+        """Guarda a sessão junto com a resposta a 'Você fez o que pretendia?'."""
+        if self._pending_summary is not None:
+            self._pending_summary["avaliacao"] = answer
+            self.store.log_session(self._pending_summary)
+            self._pending_summary = None
+        self._focus_page()
 
     def should_block(self, host: str) -> bool:
         return bool(self.session) and self.session.should_block(host, self.store.config["distracoes"])
@@ -422,13 +475,15 @@ class MainWindow(QMainWindow):
         self.session.record_block(host)
         html = block_html(host, target, self.session.intention,
                           fmt_clock(self.session.remaining()),
-                          int(self.store.config["minutos_permitidos"]))
+                          int(self.store.config["minutos_permitidos"]), theme=self.theme)
         page.setHtml(html, QUrl(f"{INTERNAL}/pausa"))
 
     def _update_focus_bar(self) -> None:
         if self.session:
-            self.focus_label.setText(
-                f"FOCUS   ·   {self.session.intention}   ·   {fmt_clock(self.session.remaining())}")
+            s = self.session
+            self.focus_label.setText(f"FOCUS   ·   {s.intention}   ·   {fmt_clock(s.remaining())}")
+            elapsed = 1 - s.remaining() / s.duration if s.duration else 1
+            self.session_progress.setValue(int(elapsed * 1000))
 
     def _tick(self) -> None:
         if not self.session:
@@ -472,7 +527,8 @@ class MainWindow(QMainWindow):
     # Barra lateral escondida: aparece ao encostar o mouse na borda esquerda
     # ------------------------------------------------------------------
     def _watch_edge(self) -> None:
-        if not self.isActiveWindow() or self.palette.isVisible() or self.sidebar_pinned:
+        if (not self.isActiveWindow() or self.palette.isVisible() or self.sidebar_pinned
+                or self._screen_open()):
             return
         pos = self.container.mapFromGlobal(QCursor.pos())
         inside = self.container.rect().contains(pos)
@@ -497,8 +553,11 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        if not hasattr(self, "palette"):
+        if not hasattr(self, "toast"):
             return
+        for screen in (self.enter_screen, self.reflect_screen):
+            if screen.isVisible():
+                screen.setGeometry(self.container.rect())
         if self.sidebar.isVisible():
             self.sidebar.setGeometry(0, 0, Sidebar.WIDTH, self.container.height())
         if self.palette.isVisible():
@@ -506,6 +565,26 @@ class MainWindow(QMainWindow):
 
     def toggle_fullscreen(self) -> None:
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
+
+    # ------------------------------------------------------------------
+    # Tema: claro de dia, mais quente à noite, escuro se o sistema estiver escuro
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _system_dark() -> bool:
+        hints = QGuiApplication.styleHints()
+        scheme = getattr(hints, "colorScheme", None)
+        return scheme is not None and scheme() == Qt.ColorScheme.Dark
+
+    def apply_theme(self) -> None:
+        name = pick_palette(str(self.store.config.get("tema", "auto")), self._system_dark(),
+                            datetime.now().hour)
+        if name == self.theme:
+            return
+        self.theme = name
+        QApplication.instance().setStyleSheet(build_style(name))
+        for tab in self.tabs:
+            if tab.is_internal() and tab.page.title() == "Nova aba":
+                self.show_new_tab(tab.page)
 
     # ------------------------------------------------------------------
     # Arquivamento automático de abas paradas
@@ -558,4 +637,6 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:
         if self.session:
             self.store.log_session(self.session.summary())
+        elif self._pending_summary is not None:
+            self.store.log_session(self._pending_summary)
         super().closeEvent(event)

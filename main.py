@@ -6,7 +6,6 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
 from modo import ASSETS
-from modo.styles import STYLE
 from modo.window import MainWindow
 
 
@@ -24,7 +23,6 @@ def main() -> int:
     app.setOrganizationName("MODO")
     app.setDesktopFileName("modo")
     app.setWindowIcon(QIcon(str(ASSETS / "icon.png")))
-    app.setStyleSheet(STYLE)
 
     # Permite abrir um link direto: MODO https://exemplo.com
     args = [a for a in app.arguments()[1:] if not a.startswith("-")]
