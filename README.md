@@ -49,9 +49,10 @@ Você não precisa ter os três computadores.
 2. Envie esta pasta para o repositório. Pelo site, use "Add file → Upload files" e arraste o conteúdo da pasta, incluindo a pasta `.github`.
 3. Abra a aba **Actions**, escolha **Gerar executáveis** e clique em **Run workflow**.
 4. Depois de uns 10 a 15 minutos, abra a execução concluída. Em **Artifacts** estarão:
-   - `MODO-Windows`: `MODO-Setup-windows.exe` (instalador) e `MODO-windows.zip` (versão portátil)
-   - `MODO-macOS`: `MODO-macos.dmg` (Macs com Apple Silicon: M1, M2, M3, M4…)
-   - `MODO-Linux`: `MODO-linux.tar.gz`
+   - `MODO-Windows-X64`: `MODO-Setup-windows.exe` (instalador) e `MODO-windows.zip` (versão portátil)
+   - `MODO-macOS-ARM64`: `MODO-macos-arm64.dmg` (Macs com chip M1, M2, M3, M4…)
+   - `MODO-macOS-X64`: `MODO-macos-x86_64.dmg` (Macs Intel; também roda nos Macs com chip M)
+   - `MODO-Linux-X64`: `MODO-linux.tar.gz`
 
 Para publicar uma versão com página de download, crie uma tag começando com `v` (por exemplo `v0.1.0`). Os arquivos aparecem em **Releases**.
 
@@ -62,7 +63,7 @@ Precisa do Python 3.10 ou mais novo instalado.
 | Sistema | Comando (na pasta do projeto) | Resultado em `dist/` |
 |---|---|---|
 | Windows | `scripts\build_windows.bat` | `MODO\MODO.exe`, `MODO-windows.zip` e, com o [Inno Setup](https://jrsoftware.org/isdl.php) instalado, `MODO-Setup-windows.exe` |
-| macOS | `bash scripts/build_mac.sh` | `MODO.app` e `MODO-macos.dmg` |
+| macOS | `bash scripts/build_mac.sh` | `MODO.app` e `MODO-macos-<arquitetura>.dmg` |
 | Linux | `bash scripts/build_linux.sh` | `MODO/MODO` e `MODO-linux.tar.gz` |
 
 O script do Mac gera um app para a arquitetura do Mac em que rodou. Para Macs Intel, gere num Mac Intel.

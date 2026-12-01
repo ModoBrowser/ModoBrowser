@@ -13,7 +13,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # macos-latest = Apple Silicon (M1 em diante); macos-15-intel = Macs Intel,
+        # que também roda nos Macs com chip M pelo Rosetta. Usam filas diferentes no GitHub.
+        os: [windows-latest, macos-latest, macos-15-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -42,11 +44,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MODO-${{ runner.os }}
+          name: MODO-${{ runner.os }}-${{ runner.arch }}
           path: |
             dist/MODO-windows.zip
             dist/MODO-Setup-windows.exe
-            dist/MODO-macos.dmg
+            dist/MODO-macos-*.dmg
             dist/MODO-linux.tar.gz
           if-no-files-found: error
 

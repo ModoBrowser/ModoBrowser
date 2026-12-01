@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gera o MODO para macOS: dist/MODO.app e dist/MODO-macos.dmg
+# Gera o MODO para macOS: dist/MODO.app e dist/MODO-macos-<arquitetura>.dmg
 # O app gerado roda na mesma arquitetura do Mac que o gerou (Apple Silicon ou Intel).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,14 +22,16 @@ echo "[4/5] Gerando o aplicativo..."
 pyinstaller --noconfirm --clean modo.spec
 
 echo "[5/5] Criando o .dmg..."
+ARCH="$(uname -m)"  # arm64 (chip M) ou x86_64 (Intel)
+DMG="dist/MODO-macos-$ARCH.dmg"
 STAGE="$(mktemp -d)"
 cp -R dist/MODO.app "$STAGE/"
 ln -s /Applications "$STAGE/Aplicativos"
-rm -f dist/MODO-macos.dmg
-hdiutil create -volname "MODO" -srcfolder "$STAGE" -ov -format UDZO dist/MODO-macos.dmg >/dev/null
+rm -f "$DMG"
+hdiutil create -volname "MODO" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
 rm -rf "$STAGE"
 
 echo
 echo "Pronto!"
 echo "  Aplicativo: dist/MODO.app"
-echo "  Instalador: dist/MODO-macos.dmg ($(uname -m))"
+echo "  Instalador: $DMG"
