@@ -121,6 +121,15 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 
 A interface usa as cores da marca e muda de tom ao longo do dia: clara de dia, mais quente depois das 19h e escura quando o sistema está em modo escuro. Para fixar um tema, mude `"tema"` em `config.json` para `"claro"`, `"noite"` ou `"escuro"`. O padrão é `"auto"`.
 
+### Atualizações
+
+Ao abrir, no máximo uma vez por dia, o MODO pergunta ao GitHub qual é a versão mais recente. Se houver uma nova, aparece um aviso discreto no canto da tela (nunca durante uma sessão de foco; nesse caso ele espera o Reflect).
+
+- **Windows**: o botão **Atualizar** baixa o instalador, confere a impressão digital SHA-256 publicada em `SHA256SUMS.txt` e instala em silêncio. O MODO fecha e abre de novo sozinho.
+- **macOS e Linux**: o botão **Baixar** abre o download do arquivo certo para o seu computador (chip M ou Intel, no Mac).
+- Na barra de comandos, **Procurar atualizações** verifica na hora.
+- Para desligar, mude `"verificar_atualizacoes"` para `false` no `config.json`. A verificação só consulta a página de versões do GitHub e não envia nenhum dado seu.
+
 ### Outras regras do MODO
 
 - **Limite de abas** (5 por padrão). Links que um site tenta abrir em nova aba quando o limite já foi atingido vão direto para "Ler depois".
@@ -130,7 +139,7 @@ A interface usa as cores da marca e muda de tom ao longo do dia: clara de dia, m
 
 Na primeira execução é criada a pasta `~/.modo` (no Windows, `C:\Users\<você>\.modo`) com:
 
-- `config.json`: tema, buscador, limite de abas, horas até arquivar, minutos de liberação e a lista de distrações
+- `config.json`: tema, verificação de atualizações, buscador, limite de abas, horas até arquivar, minutos de liberação e a lista de distrações
 - `ler_depois.json`: sua fila de leitura
 - `sessoes.json`: histórico das sessões de foco, com a resposta do Reflect
 
@@ -152,6 +161,9 @@ modo/
   pages.py           HTML da nova aba e da tela de pausa
   reader.py          script do modo leitura
   util.py            funções de endereço, domínio e formatação
+  versoes.py         regras de atualização (versões, instalador certo, SHA-256)
+  updater.py         atualizador: consulta o GitHub, baixa, confere e instala
+  koala.py           easter egg do Ctrl+1
   logo.py            o símbolo da marca (monge no ensō) em SVG
   assets/            ícones do app (.png, .ico, .icns, .svg)
   styles.py          paletas (claro, noite, escuro) e visual da interface

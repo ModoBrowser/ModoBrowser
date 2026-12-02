@@ -70,6 +70,9 @@ jobs:
         with:
           path: arquivos
           merge-multiple: true
+      - name: Impressões digitais (SHA-256) dos instaladores
+        # O MODO confere este arquivo antes de instalar uma atualização sozinho.
+        run: cd arquivos && sha256sum MODO-* > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.versao || github.ref_name }}
@@ -87,4 +90,6 @@ jobs:
             | Linux | `MODO-linux.tar.gz` (extraia e rode `./MODO/instalar.sh`) |
 
             Na primeira abertura, o Windows e o Mac podem avisar que o app não tem assinatura digital. Veja como liberar no README.
+
+            A partir da 0.1.1, o MODO avisa quando há versão nova; no Windows, instala sozinho. `SHA256SUMS.txt` traz a impressão digital de cada arquivo.
           files: arquivos/*

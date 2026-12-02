@@ -23,6 +23,8 @@ UninstallDisplayIcon={app}\MODO.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; Atualização automática: o instalador fecha o MODO aberto antes de trocar os arquivos.
+CloseApplications=force
 
 [Languages]
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
@@ -39,3 +41,5 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\MODO.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\MODO.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Na atualização silenciosa feita pelo próprio app, abre o MODO de novo ao terminar.
+Filename: "{app}\MODO.exe"; Flags: nowait; Check: WizardSilent

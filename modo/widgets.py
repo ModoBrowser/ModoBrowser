@@ -41,6 +41,61 @@ class Toast(QLabel):
 
 
 # ---------------------------------------------------------------------------
+# Aviso de atualização (canto inferior direito)
+# ---------------------------------------------------------------------------
+class UpdateBanner(QFrame):
+    def __init__(self, parent: QWidget, on_update: Callable[[], None], on_later: Callable[[], None]):
+        super().__init__(parent)
+        self.setObjectName("updateBar")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(16, 10, 10, 10)
+        lay.setSpacing(8)
+        self.label = QLabel()
+        self.go = QPushButton("Atualizar", objectName="primary")
+        self.go.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.go.clicked.connect(on_update)
+        self.later = QPushButton("Agora não", objectName="quiet")
+        self.later.clicked.connect(on_later)
+        lay.addWidget(self.label, 1)
+        lay.addWidget(self.go)
+        lay.addWidget(self.later)
+        self.hide()
+
+    def offer(self, version: str, auto: bool) -> None:
+        self.label.setText(f"MODO {version} está disponível.")
+        self.go.setText("Atualizar" if auto else "Baixar")
+        self.go.show()
+        self.later.show()
+        self.later.setText("Agora não")
+        self._show()
+
+    def busy(self, text: str) -> None:
+        self.label.setText(text)
+        self.go.hide()
+        self.later.hide()
+        self._show()
+
+    def error(self, text: str) -> None:
+        self.label.setText(text)
+        self.go.hide()
+        self.later.setText("Fechar")
+        self.later.show()
+        self._show()
+
+    def _show(self) -> None:
+        self.adjustSize()
+        self.place()
+        self.show()
+        self.raise_()
+
+    def place(self) -> None:
+        p = self.parentWidget()
+        w = min(max(self.sizeHint().width(), 360), p.width() - 32)
+        self.resize(w, self.sizeHint().height())
+        self.move(p.width() - w - 16, p.height() - self.height() - 16)
+
+
+# ---------------------------------------------------------------------------
 # Barra lateral (abas + ler depois)
 # ---------------------------------------------------------------------------
 class _TabRow(QWidget):

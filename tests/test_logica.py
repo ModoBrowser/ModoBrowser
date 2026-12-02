@@ -1,11 +1,14 @@
 """Testes da lógica que não depende do Qt. Rode com: python -m unittest"""
 
+import hashlib
+import pathlib
 import tempfile
 import unittest
 from datetime import datetime
 
 from modo.config import Store
 from modo.koala import FECHAR, FRASES, koala_html
+from modo import versoes as V
 from modo.pages import block_html, new_tab_html
 from modo.session import FocusSession
 from modo.styles import PALETTES, build_style, pick_palette
@@ -146,6 +149,44 @@ class TestCoala(unittest.TestCase):
         self.assertIn("@keyframes balanca", html)
         self.assertIn(FRASES[1], koala_html("claro", 1))
         self.assertIn(FRASES[0], koala_html("claro", len(FRASES)))  # volta ao começo
+
+
+class TestAtualizacao(unittest.TestCase):
+    def test_versoes(self):
+        self.assertEqual(V.parse_version("v0.1.10"), (0, 1, 10))
+        self.assertEqual(V.parse_version("1.2"), (1, 2, 0))
+        self.assertEqual(V.parse_version("v2.0.0-beta"), (2, 0, 0))
+        self.assertTrue(V.is_newer("v0.1.10", "0.1.9"))
+        self.assertFalse(V.is_newer("v0.1.1", "0.1.1"))
+        self.assertFalse(V.is_newer("v0.1.0", "0.1.1"))
+
+    def test_instalador_certo(self):
+        self.assertEqual(V.asset_name("Windows", "AMD64"), "MODO-Setup-windows.exe")
+        self.assertEqual(V.asset_name("Darwin", "arm64"), "MODO-macos-arm64.dmg")
+        self.assertEqual(V.asset_name("Darwin", "x86_64"), "MODO-macos-x86_64.dmg")
+        self.assertEqual(V.asset_name("Darwin", "x86_64", translated=True), "MODO-macos-arm64.dmg")
+        self.assertEqual(V.asset_name("Linux", "x86_64"), "MODO-linux.tar.gz")
+        self.assertTrue(V.can_auto_install("Windows", True))
+        self.assertFalse(V.can_auto_install("Windows", False))
+        self.assertFalse(V.can_auto_install("Darwin", True))
+
+    def test_release_e_impressoes(self):
+        rel = {"assets": [{"name": "MODO-linux.tar.gz", "browser_download_url": "https://x/linux"}]}
+        self.assertEqual(V.find_asset(rel, "MODO-linux.tar.gz"), "https://x/linux")
+        self.assertIsNone(V.find_asset(rel, "MODO-Setup-windows.exe"))
+        h = "a" * 64
+        sums = V.parse_sums(f"{h}  MODO-Setup-windows.exe\n{'b' * 64} *MODO-linux.tar.gz\nlixo\n")
+        self.assertEqual(sums, {"MODO-Setup-windows.exe": h, "MODO-linux.tar.gz": "b" * 64})
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "x.bin"
+            f.write_bytes(b"modo")
+            self.assertEqual(V.sha256_file(f), hashlib.sha256(b"modo").hexdigest())
+
+    def test_quando_verificar(self):
+        self.assertTrue(V.should_check(0, 100_000, True))
+        self.assertFalse(V.should_check(90_000, 100_000, True))
+        self.assertFalse(V.should_check(0, 100_000, False))
+        self.assertTrue(V.should_check(90_000, 100_000, False, force=True))
 
 
 class TestTema(unittest.TestCase):

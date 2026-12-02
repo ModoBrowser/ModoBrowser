@@ -8,6 +8,7 @@ from pathlib import Path
 DEFAULTS = {
     "busca": "https://www.google.com/search?q=",
     "tema": "auto",  # auto, claro, noite ou escuro
+    "verificar_atualizacoes": True,  # uma vez por dia, pergunta ao GitHub se há versão nova
     "max_abas": 5,
     "arquivar_apos_horas": 6,
     "minutos_permitidos": 5,
@@ -68,6 +69,16 @@ class Store:
     def remove_read_later(self, url: str) -> None:
         self.read_later = [i for i in self.read_later if i["url"] != url]
         self._save("ler_depois.json", self.read_later)
+
+    # Estado interno (última verificação de atualização etc.) ------------
+    def load_state(self) -> dict:
+        state = self._load("estado.json", {})
+        return state if isinstance(state, dict) else {}
+
+    def save_state(self, **values) -> None:
+        state = self.load_state()
+        state.update(values)
+        self._save("estado.json", state)
 
     # Histórico de sessões --------------------------------------------
     def log_session(self, summary: dict) -> None:

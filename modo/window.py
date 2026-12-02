@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
+from . import __version__
 from .config import Store
 from .koala import FECHAR as FECHAR_COALA, FRASES as FRASES_COALA, koala_html
 from .pages import INTERNAL, block_html, new_tab_html
@@ -20,7 +21,9 @@ from .reader import READER_JS
 from .session import FocusSession
 from .util import fmt_clock, host_of, to_url
 from .styles import PALETTES, build_style, pick_palette
-from .widgets import CommandPalette, EnterScreen, ReflectScreen, Sidebar, Toast, filter_entries
+from .updater import Updater
+from .widgets import (CommandPalette, EnterScreen, ReflectScreen, Sidebar, Toast, UpdateBanner,
+                      filter_entries)
 
 INTERNAL_HOST = "modo.local"
 
@@ -173,6 +176,20 @@ class MainWindow(QMainWindow):
         self.koala: QWebEngineView | None = None  # easter egg, criado no primeiro Ctrl+1
         self._koala_count = 0
         self._koala_timer = QTimer(self, singleShot=True, interval=9000, timeout=self.hide_koala)
+
+        # Atualizações: confere no GitHub uns segundos depois de abrir e a cada 6 h
+        # (o Updater respeita o limite de uma verificação por dia).
+        self.update_banner = UpdateBanner(self.container, self._start_update, self._dismiss_update)
+        self._pending_update: tuple[str, bool] | None = None
+        self.updater = Updater(self.store, __version__, self)
+        self.updater.available.connect(self._on_update_available)
+        self.updater.uptodate.connect(lambda: self.toast.show_message(f"Você está na versão mais recente ({__version__})."))
+        self.updater.progress.connect(lambda p: self.update_banner.busy(f"Baixando a atualização… {p}%"))
+        self.updater.failed.connect(self.update_banner.error)
+        self.updater.installing.connect(self._on_installing)
+        QTimer.singleShot(6000, self.updater.check)
+        self._update_timer = QTimer(self, interval=6 * 3600_000, timeout=self.updater.check)
+        self._update_timer.start()
 
         self._setup_shortcuts()
 
@@ -459,6 +476,7 @@ class MainWindow(QMainWindow):
         self.enter_screen.open()
 
     def _begin_session(self, intention: str, minutes: int) -> None:
+        self.update_banner.hide()
         self.session = FocusSession(intention, minutes)
         self.focus_bar.show()
         self.session_progress.show()
@@ -495,6 +513,7 @@ class MainWindow(QMainWindow):
             self.store.log_session(self._pending_summary)
             self._pending_summary = None
         self._focus_page()
+        self._offer_pending_update()
 
     def should_block(self, host: str) -> bool:
         return bool(self.session) and self.session.should_block(host, self.store.config["distracoes"])
@@ -585,13 +604,15 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        if not hasattr(self, "toast"):
+        if not hasattr(self, "update_banner"):
             return
         for screen in (self.enter_screen, self.reflect_screen):
             if screen.isVisible():
                 screen.setGeometry(self.container.rect())
         if self.koala is not None and self.koala.isVisible():
             self._place_koala()
+        if self.update_banner.isVisible():
+            self.update_banner.place()
         if self.sidebar.isVisible():
             self.sidebar.setGeometry(0, 0, Sidebar.WIDTH, self.container.height())
         if self.palette.isVisible():
@@ -599,6 +620,36 @@ class MainWindow(QMainWindow):
 
     def toggle_fullscreen(self) -> None:
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
+
+    # ------------------------------------------------------------------
+    # Atualizações
+    # ------------------------------------------------------------------
+    def _on_update_available(self, version: str, auto: bool) -> None:
+        self._pending_update = (version, auto)
+        if not self.session and not self._screen_open():
+            self.update_banner.offer(version, auto)
+        # Durante uma sessão de foco o aviso espera: aparece depois do Reflect.
+
+    def _offer_pending_update(self) -> None:
+        if self._pending_update and not self.session and not self.update_banner.isVisible():
+            self.update_banner.offer(*self._pending_update)
+
+    def _start_update(self) -> None:
+        version, auto = self._pending_update or ("", False)
+        if auto:
+            self.update_banner.busy("Preparando a atualização…")
+        else:
+            self.update_banner.hide()
+            self.toast.show_message("Abrindo o download no seu navegador.")
+        self.updater.start()
+
+    def _dismiss_update(self) -> None:
+        self.update_banner.hide()
+        self._focus_page()
+
+    def _on_installing(self) -> None:
+        self.update_banner.busy("Instalando. O MODO vai fechar e abrir de novo em instantes.")
+        QTimer.singleShot(1500, QApplication.instance().quit)
 
     # ------------------------------------------------------------------
     # Easter egg: Ctrl+1 (⌘1 no Mac) mostra um coala brincando num galho
@@ -690,6 +741,9 @@ class MainWindow(QMainWindow):
             ("Recarregar", "Ctrl+R", lambda: self._page_action(QWebEnginePage.WebAction.Reload)),
             ("Fechar abas duplicadas", "", self.close_duplicates),
             ("Tela cheia", "F11", self.toggle_fullscreen),
+            (f"Atualizar o MODO para {self._pending_update[0]}" if self._pending_update
+             else "Procurar atualizações", f"versão {__version__}",
+             self._start_update if self._pending_update else lambda: self.updater.check(force=True)),
             ("Abrir configurações", "", lambda: QDesktopServices.openUrl(
                 QUrl.fromLocalFile(str(self.store.config_path)))),
         ]
