@@ -9,9 +9,9 @@ Página única feita com Bootstrap 5.3, sem etapa de build: abra `index.html` no
 Para publicar de graça: GitHub Pages (Settings → Pages → pasta `/site`, em repositório
 público), Netlify ou Cloudflare Pages arrastando esta pasta.
 
-Os botões de download apontam para a Release v0.1.0 em
-`github.com/ModoBrowser/ModoBrowser/releases`. Ao lançar uma versão nova, atualize a
-constante `FILE` e os tamanhos no fim do `index.html`.
+Os botões de download apontam sempre para a versão mais recente em
+`github.com/ModoBrowser/ModoBrowser/releases/latest`. Ao lançar uma versão nova, atualize só
+o número da versão e os tamanhos dos arquivos no `index.html`, se mudarem.
 
 ## Doações por PIX
 

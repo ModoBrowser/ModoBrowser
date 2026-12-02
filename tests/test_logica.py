@@ -110,6 +110,23 @@ class TestPaginas(unittest.TestCase):
         self.assertNotIn("/acao/sessao", html)
 
 
+class TestContador(unittest.TestCase):
+    def test_nova_aba_conta_sozinha(self):
+        html = new_tab_html("Relatório", "24:59", [], ends_at=1_800_000_000.0)
+        self.assertIn('class="restante">24:59<', html)
+        self.assertIn("const end = 1800000000000", html)
+        self.assertIn("setInterval(tick, 1000)", html)
+        self.assertIn("sessão concluída", html)
+
+    def test_pausa_conta_sozinha(self):
+        html = block_html("x.com", "https://x.com", "Ler", "05:00", 5, ends_at=1_800_000_000.0)
+        self.assertIn('class="restante">05:00<', html)
+        self.assertIn("A sessão terminou.", html)
+
+    def test_sem_sessao_sem_script(self):
+        self.assertNotIn("<script>", new_tab_html(None, None, []))
+
+
 class TestTema(unittest.TestCase):
     def test_escolha_automatica(self):
         self.assertEqual(pick_palette("auto", False, 10), "claro")

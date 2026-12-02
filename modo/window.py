@@ -355,6 +355,7 @@ class MainWindow(QMainWindow):
             fmt_clock(s.remaining()) if s else None,
             self.store.read_later,
             theme=self.theme,
+            ends_at=s.started + s.duration if s else None,
         )
         page.setHtml(html, QUrl(f"{INTERNAL}/nova-aba"))
 
@@ -477,7 +478,8 @@ class MainWindow(QMainWindow):
         self.session.record_block(host)
         html = block_html(host, target, self.session.intention,
                           fmt_clock(self.session.remaining()),
-                          int(self.store.config["minutos_permitidos"]), theme=self.theme)
+                          int(self.store.config["minutos_permitidos"]), theme=self.theme,
+                          ends_at=self.session.started + self.session.duration)
         page.setHtml(html, QUrl(f"{INTERNAL}/pausa"))
 
     def _update_focus_bar(self) -> None:

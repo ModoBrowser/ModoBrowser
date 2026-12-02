@@ -2,7 +2,7 @@
 ; Rode depois do PyInstaller: iscc packaging\windows\modo.iss
 
 #define AppName "MODO"
-#define AppVersion "0.1.0"
+#define AppVersion "0.1.1"
 
 [Setup]
 AppId={{8C1F4E2A-5B7D-4C39-9E61-2F0A3D7B9C15}

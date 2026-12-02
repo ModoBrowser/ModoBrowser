@@ -50,6 +50,34 @@ main { animation: surge .6s ease-out both; }
 """
 
 
+def _countdown(ends_at: float | None, done_text: str) -> str:
+    """Script que atualiza a cada segundo os elementos .restante até o fim da sessão.
+
+    ends_at é o horário de término (segundos desde 1970). Sem ele, o texto fica como veio.
+    """
+    if not ends_at:
+        return ""
+    return f"""<script>
+(() => {{
+  const end = {ends_at * 1000:.0f}, els = document.querySelectorAll('.restante');
+  const fmt = s => {{
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60, p = n => String(n).padStart(2, '0');
+    return h ? h + ':' + p(m) + ':' + p(r) : p(m) + ':' + p(r);
+  }};
+  const tick = () => {{
+    const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    els.forEach(e => {{ e.textContent = fmt(left); }});
+    if (left === 0) {{
+      clearInterval(t);
+      document.querySelectorAll('.restante-frase').forEach(e => {{ e.textContent = {done_text!r}; }});
+    }}
+  }};
+  const t = setInterval(tick, 1000);
+  tick();
+}})();
+</script>"""
+
+
 def _mark(theme: str) -> str:
     ink = PALETTES.get(theme, PALETTES["claro"])["fg"]
     return mark_svg(ink, SELO).replace("<svg ", '<svg class="mark" role="img" aria-label="MODO" ', 1)
@@ -66,10 +94,11 @@ def _greeting(hour: int) -> str:
 
 
 def new_tab_html(intention: str | None, remaining: str | None, read_later: list[dict],
-                 now: datetime | None = None, theme: str = "claro") -> str:
+                 now: datetime | None = None, theme: str = "claro", ends_at: float | None = None) -> str:
     now = now or datetime.now()
     if intention:
-        top = f'<div class="pill">{escape(intention)} · faltam {escape(remaining or "")}</div>'
+        top = (f'<div class="pill">{escape(intention)} · <span class="restante-frase">faltam '
+               f'<span class="restante">{escape(remaining or "")}</span></span></div>')
         action = ""
     else:
         top = ""
@@ -93,19 +122,19 @@ def new_tab_html(intention: str | None, remaining: str | None, read_later: list[
 <p>{now.strftime('%H:%M')} · Aperte <kbd>Ctrl</kbd> <kbd>K</kbd> para abrir um site ou um comando.</p>
 {action}
 {items}
-</main></body></html>"""
+</main>{_countdown(ends_at, "sessão concluída")}</body></html>"""
 
 
 def block_html(host: str, target_url: str, intention: str, remaining: str, allow_minutes: int,
-               theme: str = "claro") -> str:
+               theme: str = "claro", ends_at: float | None = None) -> str:
     q = quote(target_url, safe="")
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <title>Uma pausa</title><style>{_vars(theme)}{_CSS}</style></head><body><main>
 <div class="eyebrow">Focus</div>
 <h1>{escape(host)} ajuda em “{escape(intention)}”?</h1>
-<p>Faltam {escape(remaining)} da sua sessão.</p>
+<p class="restante-frase">Faltam <span class="restante">{escape(remaining)}</span> da sua sessão.</p>
 <a class="btn primary" href="{INTERNAL}/acao/voltar">Voltar ao foco</a><br>
 <a class="btn" href="{INTERNAL}/acao/depois?url={q}">Guardar para depois</a><br>
 <a class="btn quiet" href="{INTERNAL}/acao/permitir?url={q}">Abrir por {allow_minutes} minutos</a>
 <div class="principle">{escape(PRINCIPIO)}</div>
-</main></body></html>"""
+</main>{_countdown(ends_at, "A sessão terminou.")}</body></html>"""
