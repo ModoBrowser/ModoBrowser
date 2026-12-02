@@ -226,7 +226,7 @@ footer a{color:var(--soft)}
       <a class="btn-modo" href="#baixar">Baixar o MODO</a>
       <a class="btn-line" href="#como-funciona">Ver como funciona</a>
     </div>
-    <p class="platforms">Windows · macOS · Linux · versão 0.1.0</p>
+    <p class="platforms">Windows · macOS · Linux · versão 0.1.1</p>
 
     <div class="stage">
     <svg class="hero-enso" viewBox="0 0 100 100" aria-hidden="true">
@@ -364,7 +364,7 @@ footer a{color:var(--soft)}
   <div class="wrap">
     <div class="row mb-5"><div class="col-lg-8">
       <h2 id="t-baixar">Baixe o MODO.</h2>
-      <p class="lead mb-0">Versão 0.1.0 para Windows, macOS e Linux.</p>
+      <p class="lead mb-0">Versão 0.1.1 para Windows, macOS e Linux.</p>
     </div></div>
     <div class="row row-cols-1 row-cols-md-3 g-4" id="downloads"></div>
     <p class="small muted mt-4 mb-0">O app ainda não tem assinatura digital, então o Windows e o macOS pedem uma confirmação na primeira abertura. Veja como nas perguntas abaixo.</p>
@@ -482,7 +482,7 @@ const APOIO = {
 
   const dls = [
     ['Windows', 'Instalador · 132 MB', 'MODO-Setup-windows.exe', 'Baixar para Windows', ['MODO-windows.zip', 'Versão portátil (.zip, 195 MB)']],
-    ['macOS', 'Chip M (M1, M2, M3, M4…) · 196 MB', 'MODO-macos-arm64.dmg', 'Baixar para macOS', ['MODO-macos-x86_64.dmg', 'Mac com Intel (.dmg, 217 MB)']],
+    ['macOS', 'Intel e chip M (pelo Rosetta) · 216 MB', 'MODO-macos-x86_64.dmg', 'Baixar para macOS', null],
     ['Linux', 'Pacote .tar.gz · 221 MB', 'MODO-linux.tar.gz', 'Baixar para Linux', null],
   ];
   document.getElementById('downloads').innerHTML = dls.map(([os, info, file, cta, alt], i) => `
@@ -496,7 +496,7 @@ const APOIO = {
   const faq = [
     ['O Windows avisou que o app não é reconhecido. É seguro?', 'O aviso aparece porque o MODO ainda não tem assinatura digital paga. Clique em “Mais informações” e depois em “Executar assim mesmo”. O código do MODO é público e está no GitHub.'],
     ['Como abro no Mac pela primeira vez?', 'Arraste o MODO para Aplicativos, clique nele com o botão direito e escolha “Abrir”. Se o Mac disser que o app está danificado, rode no Terminal: <code>xattr -cr /Applications/MODO.app</code>.'],
-    ['Qual versão baixo para o meu Mac?', 'Macs com chip M1, M2, M3 ou M4 usam a versão principal do card do macOS. Macs com processador Intel usam o link “Mac com Intel” logo abaixo. Para saber qual é o seu, abra o menu Apple → Sobre Este Mac.'],
+    ['Funciona no Mac com chip M1, M2, M3 ou M4?', 'Sim. A versão do macOS roda em Macs Intel e, pelo Rosetta, nos Macs com chip M: na primeira abertura, o macOS oferece instalar o Rosetta. Quando houver uma versão nativa para chip M, ela aparece na página de versões do GitHub.'],
     ['Como instalo no Linux?', 'Extraia o arquivo e rode <code>./MODO/instalar.sh</code>. O MODO aparece no menu de aplicativos e pode ser aberto com o comando <code>modo</code>. Algumas distribuições precisam do pacote <code>libxcb-cursor0</code>.'],
     ['O MODO se atualiza sozinho?', 'A partir da versão 0.1.1, sim: uma vez por dia ele confere se há versão nova e mostra um aviso discreto, nunca durante uma sessão de foco. No Windows, um clique baixa, confere a impressão digital do instalador e atualiza. No macOS e no Linux, o aviso baixa o arquivo certo para o seu computador. Dá para desligar no <code>config.json</code>.'],
     ['Onde ficam os meus dados?', 'No seu computador, na pasta <code>.modo</code> da sua pasta pessoal: configurações, fila de leitura e o histórico das sessões. Nada vai para um servidor do MODO.'],

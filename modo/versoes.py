@@ -44,6 +44,14 @@ def asset_name(system: str, machine: str, translated: bool = False) -> str:
     return "MODO-linux.tar.gz"
 
 
+def fallback_asset(name: str) -> str | None:
+    """Alternativa quando o arquivo ideal não saiu numa versão.
+
+    A versão Intel do Mac roda também nos Macs com chip M (pelo Rosetta).
+    """
+    return "MODO-macos-x86_64.dmg" if name == "MODO-macos-arm64.dmg" else None
+
+
 def can_auto_install(system: str, frozen: bool) -> bool:
     """Só o Windows instala sozinho, e só no app instalado (não rodando do código)."""
     return system == "Windows" and frozen

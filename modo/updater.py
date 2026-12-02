@@ -93,6 +93,8 @@ class Updater(QObject):
         if self._busy or not self.release:
             return
         url = V.find_asset(self.release, self.asset)
+        if not url and V.fallback_asset(self.asset):
+            url = V.find_asset(self.release, V.fallback_asset(self.asset))
         sums_url = V.find_asset(self.release, V.SUMS_NAME)
         if not url:
             QDesktopServices.openUrl(QUrl(self.release.get("html_url") or V.RELEASES_PAGE))

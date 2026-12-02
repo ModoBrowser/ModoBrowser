@@ -166,6 +166,8 @@ class TestAtualizacao(unittest.TestCase):
         self.assertEqual(V.asset_name("Darwin", "x86_64"), "MODO-macos-x86_64.dmg")
         self.assertEqual(V.asset_name("Darwin", "x86_64", translated=True), "MODO-macos-arm64.dmg")
         self.assertEqual(V.asset_name("Linux", "x86_64"), "MODO-linux.tar.gz")
+        self.assertEqual(V.fallback_asset("MODO-macos-arm64.dmg"), "MODO-macos-x86_64.dmg")
+        self.assertIsNone(V.fallback_asset("MODO-linux.tar.gz"))
         self.assertTrue(V.can_auto_install("Windows", True))
         self.assertFalse(V.can_auto_install("Windows", False))
         self.assertFalse(V.can_auto_install("Darwin", True))
