@@ -12,6 +12,10 @@ DEFAULTS = {
     "max_abas": 5,
     "arquivar_apos_horas": 6,
     "minutos_permitidos": 5,
+    "bloquear_anuncios": True,
+    "bloqueio_excecoes": [],  # sites onde o bloqueador fica desligado
+    "pasta_downloads": "",    # vazio: a pasta Downloads do sistema
+    "guardar_historico": True,
     "distracoes": [
         "youtube.com",
         "instagram.com",
@@ -40,6 +44,7 @@ class Store:
         if not self.config_path.exists():
             self._save("config.json", self.config)
         self.read_later: list[dict] = self._load("ler_depois.json", [])
+        self.history: list[dict] = self._load("historico.json", [])
 
     # Arquivos ---------------------------------------------------------
     def _load(self, name: str, default):
@@ -57,6 +62,9 @@ class Store:
             json.dump(data, f, ensure_ascii=False, indent=2)
         os.replace(tmp, path)
 
+    def save_config(self) -> None:
+        self._save("config.json", self.config)
+
     # Ler depois -------------------------------------------------------
     def add_read_later(self, url: str, title: str = "") -> bool:
         """Adiciona à fila. Retorna False se o link já estava lá."""
@@ -69,6 +77,50 @@ class Store:
     def remove_read_later(self, url: str) -> None:
         self.read_later = [i for i in self.read_later if i["url"] != url]
         self._save("ler_depois.json", self.read_later)
+
+    # Histórico -----------------------------------------------------------
+    HISTORY_MAX = 3000
+
+    def add_history(self, url: str, title: str) -> None:
+        if not self.config.get("guardar_historico", True):
+            return
+        now = time.time()
+        if self.history and self.history[-1]["url"] == url:
+            self.history[-1].update(titulo=title or self.history[-1]["titulo"], quando=now)
+        else:
+            self.history.append({"url": url, "titulo": title or url, "quando": now})
+            del self.history[:-self.HISTORY_MAX]
+        self._save("historico.json", self.history)
+
+    def search_history(self, text: str, limit: int = 8) -> list[dict]:
+        from .util import normalize
+        q = normalize(text.strip())
+        if not q:
+            return []
+        seen, out = set(), []
+        for item in reversed(self.history):
+            if item["url"] in seen:
+                continue
+            if q in normalize(item.get("titulo", "")) or q in item["url"].lower():
+                seen.add(item["url"])
+                out.append(item)
+                if len(out) >= limit:
+                    break
+        return out
+
+    def clear_history(self) -> None:
+        self.history = []
+        self._save("historico.json", self.history)
+
+    # Intenções recentes ----------------------------------------------------
+    def recent_intentions(self, limit: int = 4) -> list[dict]:
+        return self.load_state().get("intencoes", [])[:limit]
+
+    def remember_intention(self, intention: str, minutes: int, only_sites: list[str]) -> None:
+        items = [i for i in self.load_state().get("intencoes", [])
+                 if i.get("intencao", "").lower() != intention.lower()]
+        items.insert(0, {"intencao": intention, "minutos": minutes, "sites": only_sites})
+        self.save_state(intencoes=items[:6])
 
     # Estado interno (última verificação de atualização etc.) ------------
     def load_state(self) -> dict:

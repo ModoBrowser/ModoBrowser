@@ -3,26 +3,32 @@
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 
-from PyQt6.QtCore import QRectF, QTimer, QUrl, QUrlQuery, Qt
+from PyQt6.QtCore import QRectF, QStandardPaths, QTimer, QUrl, QUrlQuery, Qt
 from PyQt6.QtGui import QCursor, QDesktopServices, QGuiApplication, QKeySequence, QPainterPath, QRegion, QShortcut
-from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
+from PyQt6.QtWebEngineCore import (QWebEngineDownloadRequest, QWebEnginePage, QWebEngineProfile,
+                                   QWebEngineUrlRequestInterceptor)
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
-    QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QProgressBar,
+    QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QProgressBar,
     QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
 from . import __version__
 from .config import Store
 from .koala import FECHAR as FECHAR_COALA, FRASES as FRASES_COALA, koala_html
-from .pages import INTERNAL, block_html, new_tab_html
+from . import adblock
+from .novidades import notes_for
+from .pages import (INTERNAL, block_html, breathe_html, new_tab_html, news_html, week_html,
+                    welcome_html)
+from .semana import week_stats
 from .reader import READER_JS
 from .session import FocusSession
-from .util import fmt_clock, host_of, to_url
+from .util import fmt_clock, host_of, to_url, unique_name
 from .styles import PALETTES, build_style, pick_palette
 from .updater import Updater
-from .widgets import (CommandPalette, EnterScreen, ReflectScreen, Sidebar, Toast, UpdateBanner,
+from .widgets import (CommandPalette, EnterScreen, FindBar, ReflectScreen, Sidebar, Toast, UpdateBanner,
                       filter_entries)
 
 INTERNAL_HOST = "modo.local"
@@ -93,6 +99,43 @@ class _KoalaPage(QWebEnginePage):
         return super().acceptNavigationRequest(url, nav_type, is_main_frame)
 
 
+class AdInterceptor(QWebEngineUrlRequestInterceptor):
+    """Bloqueia anúncios e rastreadores de terceiros (veja modo/adblock.py)."""
+
+    def __init__(self, win: "MainWindow"):
+        super().__init__(win)
+        self.win = win
+        self.count = 0
+
+    def interceptRequest(self, info) -> None:  # roda fora da thread da interface: só contas simples aqui
+        config = self.win.store.config
+        if not config.get("bloquear_anuncios", True):
+            return
+        if adblock.should_block(info.requestUrl().host(), info.firstPartyUrl().host(),
+                                config.get("bloqueio_excecoes", [])):
+            info.block(True)
+            self.count += 1
+            session = self.win.session
+            if session is not None:
+                session.ads_blocked += 1
+
+
+class _OverlayPage(QWebEnginePage):
+    """Página de uma tela sobreposta (pausa): links modo.local/acao/<nome> chamam funções."""
+
+    def __init__(self, profile: QWebEngineProfile, actions: dict, parent=None):
+        super().__init__(profile, parent)
+        self.actions = actions
+
+    def acceptNavigationRequest(self, url: QUrl, nav_type, is_main_frame: bool) -> bool:
+        if url.host() == INTERNAL_HOST and url.path().startswith("/acao/"):
+            fn = self.actions.get(url.path().rsplit("/", 1)[-1])
+            if fn:
+                QTimer.singleShot(0, fn)
+            return False
+        return super().acceptNavigationRequest(url, nav_type, is_main_frame)
+
+
 class Tab:
     def __init__(self, view: QWebEngineView, page: ModoPage):
         self.view = view
@@ -117,6 +160,8 @@ class MainWindow(QMainWindow):
         self.store = Store()
         self.session: FocusSession | None = None
         self.tabs: list[Tab] = []
+        self.closed_tabs: list[tuple[str, str]] = []  # para Ctrl+Shift+T
+        self.downloads: list[dict] = []
         self.sidebar_pinned = False
         self.theme = ""
         self._pending_summary: dict | None = None  # sessão encerrada aguardando o Reflect
@@ -129,6 +174,9 @@ class MainWindow(QMainWindow):
             self.profile.setNotificationPresenter(self._present_notification)
         except AttributeError:
             pass
+        self.ad_interceptor = AdInterceptor(self)
+        self.profile.setUrlRequestInterceptor(self.ad_interceptor)
+        self.profile.downloadRequested.connect(self._on_download)
 
         # Layout: [barra de foco] [carregamento] [páginas], com sobreposições por cima
         self.container = QWidget(objectName="container")
@@ -168,6 +216,9 @@ class MainWindow(QMainWindow):
 
         self.sidebar = Sidebar(self.container, self)
         self.palette = CommandPalette(self.container, self._palette_entries)
+        self.find_bar = FindBar(self.container, self._find, self.close_find)
+        self.break_view: QWebEngineView | None = None  # pausa com respiração, criada na primeira vez
+        self._break_timer = QTimer(self, singleShot=True, timeout=self._break_done)
         self.enter_screen = EnterScreen(self.container, self._begin_session, self._focus_page)
         self.reflect_screen = ReflectScreen(self.container, self._finish_reflect)
         for screen in (self.enter_screen, self.reflect_screen):
@@ -205,13 +256,15 @@ class MainWindow(QMainWindow):
         if hasattr(hints, "colorSchemeChanged"):
             hints.colorSchemeChanged.connect(lambda _: self.apply_theme())
 
-        self.new_tab(to_url(start_url, self.store.config["busca"]) if start_url else None)
+        first = self.new_tab(to_url(start_url, self.store.config["busca"]) if start_url else None)
+        if first is not None and not start_url:
+            self._welcome_or_news(first)
 
     # ------------------------------------------------------------------
     # Atalhos
     # ------------------------------------------------------------------
     def _setup_shortcuts(self) -> None:
-        def sc(keys: str, fn):
+        def sc(keys, fn):
             QShortcut(QKeySequence(keys), self).activated.connect(fn)
 
         sc("Ctrl+K", lambda: self._screen_open() or self.palette.open())
@@ -231,6 +284,14 @@ class MainWindow(QMainWindow):
         sc("Ctrl+Shift+Tab", lambda: self._cycle_tab(-1))
         sc("Esc", self._escape)
         sc("Ctrl+1", self.show_koala)  # easter egg
+        sc("Ctrl+F", self.open_find)
+        sc(QKeySequence.StandardKey.ZoomIn, lambda: self.zoom(0.1))
+        sc("Ctrl+=", lambda: self.zoom(0.1))
+        sc(QKeySequence.StandardKey.ZoomOut, lambda: self.zoom(-0.1))
+        sc("Ctrl+0", lambda: self.zoom(None))
+        sc("Ctrl+P", self.save_pdf)
+        sc("Ctrl+Shift+T", self.reopen_tab)
+        sc("Ctrl+Shift+S", self.show_week)
         if sys.platform == "darwin":
             # No Mac, Ctrl vira ⌘ e ⌘Tab é do sistema: trocar de aba usa ⌃Tab (Meta no Qt).
             sc("Meta+Tab", lambda: self._cycle_tab(1))
@@ -238,7 +299,8 @@ class MainWindow(QMainWindow):
             sc("Ctrl+Meta+F", self.toggle_fullscreen)
 
     def _screen_open(self) -> bool:
-        return self.enter_screen.isVisible() or self.reflect_screen.isVisible()
+        return (self.enter_screen.isVisible() or self.reflect_screen.isVisible()
+                or (self.break_view is not None and self.break_view.isVisible()))
 
     def _focus_page(self) -> None:
         tab = self.current_tab()
@@ -248,6 +310,10 @@ class MainWindow(QMainWindow):
     def _escape(self) -> None:
         if self.koala is not None and self.koala.isVisible():
             self.hide_koala()
+        elif self.find_bar.isVisible():
+            self.close_find()
+        elif self.break_view is not None and self.break_view.isVisible():
+            self.end_break()
         elif self.enter_screen.isVisible():
             self.enter_screen.cancel()
         elif self.reflect_screen.isVisible():
@@ -286,6 +352,10 @@ class MainWindow(QMainWindow):
         page.urlChanged.connect(lambda u: self._on_url_changed(tab, u))
         page.loadProgress.connect(lambda p: self._on_progress(tab, p))
         page.loadFinished.connect(lambda _: self._on_progress(tab, 100))
+        page.loadFinished.connect(lambda ok: self._remember_history(tab, ok))
+        if hasattr(page, "findTextFinished"):
+            page.findTextFinished.connect(lambda r: self._on_find_result(tab, r))
+        page.pdfPrintingFinished.connect(self._on_pdf_done)
         self._connect_permissions(page)
 
         if url:
@@ -308,6 +378,9 @@ class MainWindow(QMainWindow):
     def close_tab(self, tab: Tab | None) -> None:
         if tab is None:
             return
+        if not tab.is_internal():
+            self.closed_tabs.append((tab.page.url().toString(), tab.page.title()))
+            del self.closed_tabs[:-20]
         if len(self.tabs) == 1:
             self.show_new_tab(tab.page)
             return
@@ -321,6 +394,23 @@ class MainWindow(QMainWindow):
             self.switch_to(self.tabs[min(idx, len(self.tabs) - 1)])
         else:
             self.sidebar.refresh()
+
+    def reopen_tab(self) -> None:
+        if not self.closed_tabs:
+            self.toast.show_message("Nenhuma aba fechada para reabrir.")
+            return
+        url, _title = self.closed_tabs[-1]
+        cur = self.current_tab()
+        if cur is not None and cur.is_internal():
+            self.closed_tabs.pop()
+            cur.view.setUrl(QUrl(url))
+        elif self.new_tab(url) is not None:
+            self.closed_tabs.pop()
+
+    def _remember_history(self, tab: Tab, ok: bool) -> None:
+        url = tab.page.url()
+        if ok and url.scheme() in ("http", "https") and url.host() != INTERNAL_HOST:
+            self.store.add_history(url.toString(), tab.page.title())
 
     def _cycle_tab(self, step: int) -> None:
         cur = self.current_tab()
@@ -401,6 +491,7 @@ class MainWindow(QMainWindow):
             theme=self.theme,
             ends_at=s.started + s.duration if s else None,
             mac=sys.platform == "darwin",
+            recents=self.store.recent_intentions(),
         )
         page.setHtml(html, QUrl(f"{INTERNAL}/nova-aba"))
 
@@ -448,7 +539,23 @@ class MainWindow(QMainWindow):
             self.sidebar.refresh()
             page.setUrl(QUrl(target))
         elif action == "sessao":
+            self.end_break()
             self.start_session()
+        elif action == "retomar":
+            recents = self.store.recent_intentions()
+            try:
+                r = recents[int(QUrlQuery(url).queryItemValue("i"))]
+            except (ValueError, IndexError):
+                return
+            if not self.session:
+                self._begin_session(r["intencao"], int(r.get("minutos", 50)), r.get("sites") or [])
+        elif action == "semana":
+            self.show_week(page)
+        elif action == "downloads":
+            self.sidebar_pinned = True
+            self._show_sidebar()
+        elif action == "inicio":
+            self.show_new_tab(page)
 
     def _go_back_to_focus(self, page: ModoPage) -> None:
         last = page.last_good_url
@@ -471,13 +578,16 @@ class MainWindow(QMainWindow):
         if self.session or self._screen_open():
             return
         self.palette.hide()
+        self.close_find()
         self.sidebar_pinned = False
         self.sidebar.hide()
-        self.enter_screen.open()
+        self.enter_screen.open(self.store.recent_intentions())
 
-    def _begin_session(self, intention: str, minutes: int) -> None:
+    def _begin_session(self, intention: str, minutes: int, only_sites: list | None = None) -> None:
         self.update_banner.hide()
-        self.session = FocusSession(intention, minutes)
+        self.end_break()
+        self.store.remember_intention(intention, minutes, list(only_sites or []))
+        self.session = FocusSession(intention, minutes, only_sites=list(only_sites or []))
         self.focus_bar.show()
         self.session_progress.show()
         self._update_focus_bar()
@@ -486,7 +596,8 @@ class MainWindow(QMainWindow):
             if tab.is_internal():
                 self.show_new_tab(tab.page)
         self._focus_page()
-        self.toast.show_message(f"Modo foco ativado por {minutes} min. Bom trabalho.")
+        extra = f" Só {len(self.session.only_sites)} site(s) liberado(s)." if self.session.only_sites else ""
+        self.toast.show_message(f"Modo foco ativado por {minutes} min.{extra} Bom trabalho.")
 
     # Reflect ----------------------------------------------------------
     def end_session(self) -> None:
@@ -506,14 +617,70 @@ class MainWindow(QMainWindow):
         self._pending_summary = summary
         self.reflect_screen.open(summary)
 
-    def _finish_reflect(self, answer: str | None) -> None:
+    def _finish_reflect(self, answer: str | None, pause: bool = False) -> None:
         """Guarda a sessão junto com a resposta a 'Você fez o que pretendia?'."""
         if self._pending_summary is not None:
             self._pending_summary["avaliacao"] = answer
             self.store.log_session(self._pending_summary)
             self._pending_summary = None
+        if pause:
+            self.start_break()
+            return
         self._focus_page()
         self._offer_pending_update()
+
+    # Pausa com respiração --------------------------------------------
+    BREAK_MINUTES = 5
+
+    def start_break(self, minutes: int | None = None) -> None:
+        minutes = minutes or self.BREAK_MINUTES
+        if self.break_view is None:
+            self.break_view = QWebEngineView(self.container)
+            self.break_view.setPage(_OverlayPage(self.profile, {
+                "sessao": lambda: (self.end_break(), self.start_session()),
+                "fim-pausa": self.end_break,
+            }, self.break_view))
+        ends = time.time() + minutes * 60
+        self.break_view.page().setHtml(breathe_html(self.theme, ends, minutes), QUrl(f"{INTERNAL}/pausa-respira"))
+        self.break_view.setGeometry(self.container.rect())
+        self.break_view.show()
+        self.break_view.raise_()
+        self._break_timer.start(minutes * 60_000)
+
+    def end_break(self) -> None:
+        self._break_timer.stop()
+        if self.break_view is not None and self.break_view.isVisible():
+            self.break_view.hide()
+            self._focus_page()
+            self._offer_pending_update()
+
+    def _break_done(self) -> None:
+        self.end_break()
+        self.toast.show_message("Pausa concluída. Quando quiser, Ctrl+Shift+F para entrar de novo.", 5000)
+
+    def show_week(self, page: QWebEnginePage | None = None) -> None:
+        html = week_html(week_stats(self.store._load("sessoes.json", [])), self.theme)
+        if page is None:
+            cur = self.current_tab()
+            if cur is not None and cur.is_internal():
+                page = cur.page
+            else:
+                tab = self.new_tab(home=False)
+                page = tab.page if tab else (cur.page if cur else None)
+        if page is not None:
+            page.setHtml(html, QUrl(f"{INTERNAL}/semana"))
+
+    def _welcome_or_news(self, tab: Tab) -> None:
+        """Primeiro uso: boas-vindas. Depois de atualizar: o que há de novo (uma vez)."""
+        state = self.store.load_state()
+        seen = state.get("versao_vista")
+        if seen == __version__:
+            return
+        self.store.save_state(versao_vista=__version__)
+        if not seen and not state.get("ultima_verificacao") and not self.store.read_later:
+            tab.page.setHtml(welcome_html(self.theme), QUrl(f"{INTERNAL}/boas-vindas"))
+        elif notes_for(__version__):
+            tab.page.setHtml(news_html(__version__, notes_for(__version__), self.theme), QUrl(f"{INTERNAL}/novidades"))
 
     def should_block(self, host: str) -> bool:
         return bool(self.session) and self.session.should_block(host, self.store.config["distracoes"])
@@ -526,7 +693,8 @@ class MainWindow(QMainWindow):
         html = block_html(host, target, self.session.intention,
                           fmt_clock(self.session.remaining()),
                           int(self.store.config["minutos_permitidos"]), theme=self.theme,
-                          ends_at=self.session.started + self.session.duration)
+                          ends_at=self.session.started + self.session.duration,
+                          only_sites=bool(self.session.only_sites))
         page.setHtml(html, QUrl(f"{INTERNAL}/pausa"))
 
     def _update_focus_bar(self) -> None:
@@ -611,6 +779,10 @@ class MainWindow(QMainWindow):
                 screen.setGeometry(self.container.rect())
         if self.koala is not None and self.koala.isVisible():
             self._place_koala()
+        if self.break_view is not None and self.break_view.isVisible():
+            self.break_view.setGeometry(self.container.rect())
+        if self.find_bar.isVisible():
+            self.find_bar.open(self._top_offset())
         if self.update_banner.isVisible():
             self.update_banner.place()
         if self.sidebar.isVisible():
@@ -620,6 +792,146 @@ class MainWindow(QMainWindow):
 
     def toggle_fullscreen(self) -> None:
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
+
+    # ------------------------------------------------------------------
+    # Buscar na página, zoom e PDF
+    # ------------------------------------------------------------------
+    def _top_offset(self) -> int:
+        return self.focus_bar.height() if self.focus_bar.isVisible() else 0
+
+    def open_find(self) -> None:
+        tab = self.current_tab()
+        if tab is None or self._screen_open():
+            return
+        self.find_bar.open(self._top_offset())
+        if self.find_bar.edit.text():
+            self._find(self.find_bar.edit.text(), False)
+
+    def close_find(self) -> None:
+        if self.find_bar.isVisible():
+            self.find_bar.hide()
+            tab = self.current_tab()
+            if tab:
+                tab.page.findText("")
+            self._focus_page()
+
+    def _find(self, text: str, backward: bool) -> None:
+        tab = self.current_tab()
+        if tab is None:
+            return
+        if not text:
+            tab.page.findText("")
+            self.find_bar.set_result(0, 0)
+            return
+        if backward:
+            tab.page.findText(text, QWebEnginePage.FindFlag.FindBackward)
+        else:
+            tab.page.findText(text)
+
+    def _on_find_result(self, tab: Tab, result) -> None:
+        if tab is self.current_tab():
+            self.find_bar.set_result(result.activeMatch(), result.numberOfMatches())
+
+    def zoom(self, delta: float | None) -> None:
+        tab = self.current_tab()
+        if tab is None:
+            return
+        factor = 1.0 if delta is None else min(3.0, max(0.3, round(tab.view.zoomFactor() + delta, 2)))
+        tab.view.setZoomFactor(factor)
+        self.toast.show_message(f"Zoom {round(factor * 100)}%", 1200)
+
+    def save_pdf(self) -> None:
+        tab = self.current_tab()
+        if tab is None or tab.is_internal():
+            self.toast.show_message("Abra uma página para salvar em PDF.")
+            return
+        name = unique_name(set(), (tab.page.title() or "pagina")[:80]) + ".pdf"
+        default = str(self._downloads_dir() / name)
+        path, _ = QFileDialog.getSaveFileName(self, "Salvar em PDF", default, "PDF (*.pdf)")
+        if path:
+            self.save_pdf_to(path)
+
+    def save_pdf_to(self, path: str) -> None:
+        tab = self.current_tab()
+        if tab is not None:
+            tab.page.printToPdf(path)
+
+    def _on_pdf_done(self, path: str, ok: bool) -> None:
+        self.toast.show_message(f"PDF salvo: {Path(path).name}" if ok else "Não consegui salvar o PDF.")
+
+    # ------------------------------------------------------------------
+    # Downloads
+    # ------------------------------------------------------------------
+    def _downloads_dir(self) -> Path:
+        custom = str(self.store.config.get("pasta_downloads") or "")
+        folder = Path(custom) if custom else Path(
+            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
+            or Path.home() / "Downloads")
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    def _on_download(self, d: QWebEngineDownloadRequest) -> None:
+        folder = self._downloads_dir()
+        taken = {p.name for p in folder.iterdir()} | {x["nome"] for x in self.downloads if x["estado"] == "baixando"}
+        name = unique_name(taken, d.suggestedFileName() or d.downloadFileName() or "download")
+        d.setDownloadDirectory(str(folder))
+        d.setDownloadFileName(name)
+        entry = {"nome": name, "caminho": str(folder / name), "estado": "baixando", "pct": 0, "item": d}
+        self.downloads.insert(0, entry)
+        d.receivedBytesChanged.connect(lambda: self._download_progress(entry))
+        d.isFinishedChanged.connect(lambda: self._download_finished(entry))
+        d.accept()
+        self.toast.show_message(f"Baixando {name}")
+        self.sidebar.refresh_downloads()
+
+    def _download_progress(self, entry: dict) -> None:
+        d = entry["item"]
+        total = d.totalBytes()
+        if total > 0:
+            pct = int(d.receivedBytes() * 100 / total)
+            if pct != entry["pct"]:
+                entry["pct"] = pct
+                if self.sidebar.isVisible():
+                    self.sidebar.refresh_downloads()
+
+    def _download_finished(self, entry: dict) -> None:
+        d = entry["item"]
+        if not d.isFinished():
+            return
+        ok = d.state() == QWebEngineDownloadRequest.DownloadState.DownloadCompleted
+        entry["estado"] = "concluido" if ok else "falhou"
+        entry["pct"] = 100 if ok else entry["pct"]
+        self.toast.show_message(f"{entry['nome']} baixado." if ok else f"O download de {entry['nome']} falhou.")
+        self.sidebar.refresh_downloads()
+
+    def open_download(self, index: int) -> None:
+        if 0 <= index < len(self.downloads):
+            entry = self.downloads[index]
+            target = entry["caminho"] if entry["estado"] == "concluido" else str(Path(entry["caminho"]).parent)
+            QDesktopServices.openUrl(QUrl.fromLocalFile(target))
+
+    # ------------------------------------------------------------------
+    # Bloqueador de anúncios
+    # ------------------------------------------------------------------
+    def _current_host(self) -> str:
+        tab = self.current_tab()
+        return "" if tab is None or tab.is_internal() else host_of(tab.page.url().toString())
+
+    def toggle_adblock_here(self) -> None:
+        host = self._current_host()
+        if not host:
+            return
+        exceptions = list(self.store.config.get("bloqueio_excecoes", []))
+        if host in exceptions:
+            exceptions.remove(host)
+            message = f"Bloqueador ligado em {host}."
+        else:
+            exceptions.append(host)
+            message = f"Bloqueador desligado em {host}."
+        self.store.config["bloqueio_excecoes"] = exceptions
+        self.store.save_config()
+        self.toast.show_message(message)
+        self._page_action(QWebEnginePage.WebAction.Reload)
 
     # ------------------------------------------------------------------
     # Atualizações
@@ -740,6 +1052,19 @@ class MainWindow(QMainWindow):
             ("Avançar", "Alt+→", lambda: self._page_action(QWebEnginePage.WebAction.Forward)),
             ("Recarregar", "Ctrl+R", lambda: self._page_action(QWebEnginePage.WebAction.Reload)),
             ("Fechar abas duplicadas", "", self.close_duplicates),
+            ("Reabrir aba fechada", "Ctrl+Shift+T", self.reopen_tab),
+            ("Buscar na página", "Ctrl+F", self.open_find),
+            ("Aumentar zoom", "Ctrl +", lambda: self.zoom(0.1)),
+            ("Diminuir zoom", "Ctrl −", lambda: self.zoom(-0.1)),
+            ("Tamanho normal", "Ctrl+0", lambda: self.zoom(None)),
+            ("Salvar página em PDF", "Ctrl+P", self.save_pdf),
+            ("Sua semana", "Ctrl+Shift+S", self.show_week),
+            ("Fazer uma pausa", "5 min", self.start_break),
+            ("Downloads", "", lambda: (setattr(self, "sidebar_pinned", True), self._show_sidebar())),
+            ("Abrir pasta de downloads", "", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._downloads_dir())))),
+            (("Ligar" if self._current_host() in self.store.config.get("bloqueio_excecoes", []) else "Desligar")
+             + " bloqueador de anúncios neste site", self._current_host(), self.toggle_adblock_here),
+            ("Limpar histórico", "", lambda: (self.store.clear_history(), self.toast.show_message("Histórico apagado."))),
             ("Tela cheia", "F11", self.toggle_fullscreen),
             (f"Atualizar o MODO para {self._pending_update[0]}" if self._pending_update
              else "Procurar atualizações", f"versão {__version__}",
@@ -751,7 +1076,9 @@ class MainWindow(QMainWindow):
         later = [(f"Ler depois: {i.get('titulo') or i['url']}", "",
                   lambda u=i["url"]: self.open_read_later(u)) for i in reversed(self.store.read_later)]
 
-        entries = filter_entries(t, commands + tabs + later)
+        history = [(f"Histórico: {h.get('titulo') or h['url']}", host_of(h["url"]),
+                    lambda u=h["url"]: self.open_text(u)) for h in self.store.search_history(t, 6)]
+        entries = filter_entries(t, commands + tabs + later) + history
         if t:
             entries.insert(0, (f"Abrir “{t}”", "Enter", lambda: self.open_text(t)))
             if len(self.tabs) < self.max_tabs():

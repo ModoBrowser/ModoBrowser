@@ -6,8 +6,12 @@ from .util import matched_domain
 
 
 class FocusSession:
-    def __init__(self, intention: str, minutes: int, now: float | None = None):
+    def __init__(self, intention: str, minutes: int, now: float | None = None,
+                 only_sites: list[str] | None = None):
         self.intention = intention.strip()
+        # Modo "só estes sites": se houver lista, todo o resto ganha a pausa gentil.
+        self.only_sites = [s.strip().lower().removeprefix("www.") for s in (only_sites or []) if s.strip()]
+        self.ads_blocked = 0
         self.duration = minutes * 60
         self.started = now if now is not None else time.time()
         self.time_by_host: dict[str, float] = {}
@@ -30,7 +34,14 @@ class FocusSession:
 
     # Bloqueio ---------------------------------------------------------
     def should_block(self, host: str, distractions: list[str], now: float | None = None) -> bool:
-        domain = matched_domain(host, distractions) if host else None
+        if not host:
+            return False
+        if self.only_sites:
+            if matched_domain(host, self.only_sites):
+                return False
+            domain = host.lower().removeprefix("www.")
+        else:
+            domain = matched_domain(host, distractions)
         if not domain:
             return False
         now = now if now is not None else time.time()
@@ -39,7 +50,7 @@ class FocusSession:
     def allow_for(self, host: str, distractions: list[str], minutes: int = 5,
                   now: float | None = None) -> None:
         """Libera o site (e seus subdomínios) por alguns minutos."""
-        domain = matched_domain(host, distractions) or host
+        domain = (None if self.only_sites else matched_domain(host, distractions)) or host.lower().removeprefix("www.")
         now = now if now is not None else time.time()
         self.allowed_until[domain] = now + minutes * 60
 
@@ -64,4 +75,6 @@ class FocusSession:
             "distracoes_evitadas": sum(self.blocked.values()),
             "bloqueios": dict(self.blocked),
             "notificacoes": [list(n) for n in self.held_notifications],
+            "so_estes_sites": list(self.only_sites),
+            "anuncios_bloqueados": self.ads_blocked,
         }

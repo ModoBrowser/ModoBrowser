@@ -9,6 +9,9 @@ from datetime import datetime
 from modo.config import Store
 from modo.koala import FECHAR, FRASES, koala_html
 from modo import versoes as V
+from modo import adblock
+from modo.semana import week_stats
+from modo.util import parse_sites, unique_name
 from modo.pages import block_html, new_tab_html
 from modo.session import FocusSession
 from modo.styles import PALETTES, build_style, pick_palette
@@ -189,6 +192,67 @@ class TestAtualizacao(unittest.TestCase):
         self.assertFalse(V.should_check(90_000, 100_000, True))
         self.assertFalse(V.should_check(0, 100_000, False))
         self.assertTrue(V.should_check(90_000, 100_000, False, force=True))
+
+
+class TestV020(unittest.TestCase):
+    def test_bloqueador(self):
+        self.assertTrue(adblock.should_block("securepubads.doubleclick.net", "g1.globo.com"))
+        self.assertTrue(adblock.should_block("www.googletagmanager.com", "exemplo.com.br"))
+        self.assertFalse(adblock.should_block("cdn.exemplo.com", "www.exemplo.com"))
+        self.assertFalse(adblock.should_block("doubleclick.net", "doubleclick.net"))  # o próprio site
+        self.assertFalse(adblock.should_block("doubleclick.net", "news.site.com", ["site.com"]))
+        self.assertFalse(adblock.should_block("fonts.googleapis.com", "exemplo.com"))
+
+    def test_so_estes_sites(self):
+        s = FocusSession("Escrever", 25, now=0, only_sites=["docs.google.com", "www.github.com"])
+        self.assertFalse(s.should_block("docs.google.com", ["youtube.com"], now=1))
+        self.assertFalse(s.should_block("gist.github.com", [], now=1))
+        self.assertTrue(s.should_block("wikipedia.org", [], now=1))
+        self.assertTrue(s.should_block("youtube.com", [], now=1))
+        s.allow_for("pt.wikipedia.org", [], 5, now=1)
+        self.assertFalse(s.should_block("pt.wikipedia.org", [], now=100))
+        self.assertEqual(s.summary(now=60)["so_estes_sites"], ["docs.google.com", "github.com"])
+
+    def test_sites_digitados_e_nomes(self):
+        self.assertEqual(parse_sites("docs.google.com, https://www.github.com/x  wikipedia.org;;"),
+                         ["docs.google.com", "github.com", "wikipedia.org"])
+        self.assertEqual(parse_sites("relatório"), [])
+        self.assertEqual(unique_name(set(), "a.pdf"), "a.pdf")
+        self.assertEqual(unique_name({"a.pdf", "a (1).pdf"}, "a.pdf"), "a (2).pdf")
+        self.assertEqual(unique_name({"LEIAME"}, "LEIAME"), "LEIAME (1)")
+
+    def test_semana(self):
+        from datetime import datetime, timedelta
+        now = datetime(2026, 12, 2, 18, 0)
+        sess = [
+            {"inicio": (now - timedelta(days=1)).timestamp(), "duracao_s": 1500, "avaliacao": "sim",
+             "distracoes_evitadas": 2, "anuncios_bloqueados": 5, "sites": [["a.com", 900], ["b.com", 300]]},
+            {"inicio": (now - timedelta(days=1, hours=3)).timestamp(), "duracao_s": 3000, "avaliacao": "nao",
+             "sites": [["a.com", 600]]},
+            {"inicio": (now - timedelta(days=9)).timestamp(), "duracao_s": 9999},  # fora da semana
+        ]
+        w = week_stats(sess, now)
+        self.assertEqual(w["sessoes"], 2)
+        self.assertEqual(w["total_s"], 4500)
+        self.assertEqual(w["respostas"], {"sim": 1, "em_parte": 0, "nao": 1})
+        self.assertEqual(w["sites"][0], ["a.com", 1500])
+        self.assertEqual(len(w["dias"]), 7)
+        self.assertEqual(w["dias"][-1]["data"], "2026-12-02")
+
+    def test_historico_e_intencoes(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = Store(d)
+            st.add_history("https://a.com/x", "Artigo sobre foco")
+            st.add_history("https://a.com/x", "Artigo sobre foco")  # repetido seguido não duplica
+            st.add_history("https://b.com", "Outra")
+            self.assertEqual(len(st.history), 2)
+            self.assertEqual(st.search_history("FOCO")[0]["url"], "https://a.com/x")
+            st.remember_intention("Ler", 25, [])
+            st.remember_intention("Escrever", 50, ["docs.google.com"])
+            st.remember_intention("ler", 90, [])
+            self.assertEqual([i["intencao"] for i in st.recent_intentions()], ["ler", "Escrever"])
+            st.clear_history()
+            self.assertEqual(Store(d).history, [])
 
 
 class TestTema(unittest.TestCase):

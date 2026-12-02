@@ -61,3 +61,30 @@ def normalize(text: str) -> str:
     """Minúsculas e sem acentos, para a busca da barra de comandos."""
     decomposed = unicodedata.normalize("NFD", text.lower())
     return "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+
+
+def parse_sites(text: str) -> list[str]:
+    """'docs.google.com, https://github.com/x  wikipedia.org' -> ['docs.google.com', 'github.com', 'wikipedia.org']."""
+    out = []
+    for piece in text.replace(";", ",").replace("\n", ",").replace(" ", ",").split(","):
+        piece = piece.strip().lower()
+        if not piece:
+            continue
+        host = host_of(piece if "://" in piece else "https://" + piece)
+        if host and "." in host and host not in out:
+            out.append(host)
+    return out
+
+
+def unique_name(existing: set[str], name: str) -> str:
+    """'relatorio.pdf' -> 'relatorio (1).pdf' se já existir na pasta."""
+    name = name.replace("/", "_").replace("\\", "_").strip() or "download"
+    if name not in existing:
+        return name
+    stem, dot, ext = name.rpartition(".")
+    if not dot or not stem:
+        stem, ext, dot = name, "", ""
+    i = 1
+    while f"{stem} ({i}){dot}{ext}" in existing:
+        i += 1
+    return f"{stem} ({i}){dot}{ext}"

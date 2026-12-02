@@ -1,4 +1,4 @@
-"""Páginas internas: nova aba e tela de atrito (bloqueio gentil)."""
+"""Páginas internas: nova aba, pausa gentil, respiração, semana, boas-vindas e novidades."""
 
 from datetime import datetime
 from html import escape
@@ -46,7 +46,7 @@ main { animation: surge .6s ease-out both; }
 .eyebrow { font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); margin-bottom:14px; }
 .principle { font-size:13px; color:var(--muted); margin-top:48px; }
 main.home { width:min(720px, 92vw); }
-.cmds { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 32px; text-align:left;
+.cmds { column-count:2; column-gap:32px; text-align:left;
         background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 22px 10px; margin-top:8px; }
 .gtitle { font-size:12px; letter-spacing:.08em; color:var(--accent); margin:6px 0 2px; }
 .cmd { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:7px 0;
@@ -55,7 +55,15 @@ main.home { width:min(720px, 92vw); }
 .cmd .keys { white-space:nowrap; display:flex; gap:4px; align-items:center; }
 .cmd .keys kbd { font-size:12px; padding:1px 7px; min-width:24px; text-align:center; }
 .cmd .sep { color:var(--muted); margin:0 3px; }
-@media (max-width:620px) { .cmds { grid-template-columns:minmax(0, 1fr); } }
+.cmds .group { break-inside:avoid; padding-bottom:6px; }
+@media (max-width:620px) { .cmds { column-count:1; } }
+.recent { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:4px 0 6px; }
+.recent a { border:1px solid var(--line); border-radius:999px; padding:6px 14px; font-size:14px; text-decoration:none; }
+.recent a:hover { border-color:var(--fg); }
+.recent small { color:var(--muted); margin-left:6px; }
+.links { margin-top:14px; font-size:14px; color:var(--muted); }
+.links a { color:var(--muted); margin:0 8px; }
+.btn.wait { opacity:.45; pointer-events:none; }
 .pill { display:inline-block; border:1px solid var(--line); border-radius:999px;
         padding:4px 14px; font-size:14px; color:var(--muted); margin-bottom:28px; }
 """
@@ -101,12 +109,20 @@ ATALHOS = {
         ("Mostrar as abas", [["Ctrl", "B"]], None),
         ("Voltar · avançar", [["Alt", "←"], ["Alt", "→"]], None),
         ("Recarregar", [["Ctrl", "R"]], None),
+        ("Reabrir aba fechada", [["Ctrl", "Shift", "T"]], None),
         ("Tela cheia", [["F11"]], [["Meta", "Ctrl", "F"]]),
+    ],
+    "Página": [
+        ("Buscar na página", [["Ctrl", "F"]], None),
+        ("Zoom", [["Ctrl", "+"], ["Ctrl", "−"]], None),
+        ("Tamanho normal", [["Ctrl", "0"]], None),
+        ("Salvar em PDF", [["Ctrl", "P"]], None),
     ],
     "Focar": [
         ("Modo foco: entrar e sair", [["Ctrl", "Shift", "F"]], None),
         ("Guardar para ler depois", [["Ctrl", "D"]], None),
         ("Modo leitura", [["Alt", "R"]], None),
+        ("Sua semana", [["Ctrl", "Shift", "S"]], None),
         ("Fechar painéis abertos", [["Esc"]], None),
     ],
 }
@@ -146,9 +162,19 @@ def _greeting(hour: int) -> str:
     return "Boa noite"
 
 
+def _recent_html(recents: list[dict]) -> str:
+    if not recents:
+        return ""
+    chips = "".join(
+        f'<a href="{INTERNAL}/acao/retomar?i={i}">{escape(r.get("intencao", ""))}'
+        f'<small>{int(r.get("minutos", 25))} min{" · só " + str(len(r.get("sites") or [])) + " sites" if r.get("sites") else ""}</small></a>'
+        for i, r in enumerate(recents))
+    return f'<div class="label" style="text-align:center;margin-top:18px">Retomar uma intenção</div><div class="recent">{chips}</div>'
+
+
 def new_tab_html(intention: str | None, remaining: str | None, read_later: list[dict],
                  now: datetime | None = None, theme: str = "claro", ends_at: float | None = None,
-                 mac: bool = False) -> str:
+                 mac: bool = False, recents: list[dict] | None = None) -> str:
     now = now or datetime.now()
     if intention:
         top = (f'<div class="pill">{escape(intention)} · <span class="restante-frase">faltam '
@@ -156,7 +182,8 @@ def new_tab_html(intention: str | None, remaining: str | None, read_later: list[
         action = ""
     else:
         top = ""
-        action = f'<a class="btn primary" href="{INTERNAL}/acao/sessao">Entrar no modo foco</a>'
+        action = (f'<a class="btn primary" href="{INTERNAL}/acao/sessao">Entrar no modo foco</a>'
+                  + _recent_html(recents or []))
 
     items = ""
     if read_later:
@@ -177,19 +204,144 @@ def new_tab_html(intention: str | None, remaining: str | None, read_later: list[
 {action}
 {items}
 {commands_html(mac)}
+<div class="links"><a href="{INTERNAL}/acao/semana">Sua semana</a>·<a href="{INTERNAL}/acao/downloads">Downloads</a></div>
 </main>{_countdown(ends_at, "sessão concluída")}</body></html>"""
 
 
+_WAIT_JS = """<script>
+(() => {
+  const b = document.getElementById('liberar'); if (!b) return;
+  const label = b.dataset.label; let n = 5;
+  const tick = () => { if (n <= 0) { b.classList.remove('wait'); b.textContent = label; clearInterval(t); return; }
+    b.textContent = 'Respire… ' + n; n -= 1; };
+  const t = setInterval(tick, 1000); tick();
+})();
+</script>"""
+
+
 def block_html(host: str, target_url: str, intention: str, remaining: str, allow_minutes: int,
-               theme: str = "claro", ends_at: float | None = None) -> str:
+               theme: str = "claro", ends_at: float | None = None, only_sites: bool = False) -> str:
     q = quote(target_url, safe="")
+    question = (f"{escape(host)} não está na sua lista desta sessão." if only_sites
+                else f"{escape(host)} ajuda em “{escape(intention)}”?")
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <title>Uma pausa</title><style>{_vars(theme)}{_CSS}</style></head><body><main>
 <div class="eyebrow">Focus</div>
-<h1>{escape(host)} ajuda em “{escape(intention)}”?</h1>
+<h1>{question}</h1>
 <p class="restante-frase">Faltam <span class="restante">{escape(remaining)}</span> da sua sessão.</p>
 <a class="btn primary" href="{INTERNAL}/acao/voltar">Voltar ao foco</a><br>
 <a class="btn" href="{INTERNAL}/acao/depois?url={q}">Guardar para depois</a><br>
-<a class="btn quiet" href="{INTERNAL}/acao/permitir?url={q}">Abrir por {allow_minutes} minutos</a>
+<a class="btn quiet wait" id="liberar" data-label="Abrir por {allow_minutes} minutos" href="{INTERNAL}/acao/permitir?url={q}">Abrir por {allow_minutes} minutos</a>
 <div class="principle">{escape(PRINCIPIO)}</div>
-</main>{_countdown(ends_at, "A sessão terminou.")}</body></html>"""
+</main>{_countdown(ends_at, "A sessão terminou.")}{_WAIT_JS}</body></html>"""
+
+
+def breathe_html(theme: str = "claro", ends_at: float | None = None, minutes: int = 5) -> str:
+    """Pausa entre sessões: o ensō cresce e encolhe no ritmo da respiração (4 s e 4 s)."""
+    p = PALETTES.get(theme, PALETTES["claro"])
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Pausa</title><style>{_vars(theme)}{_CSS}
+.ring {{ width:260px; height:260px; margin:10px auto 26px; animation: respira 8s ease-in-out infinite; }}
+@keyframes respira {{ 0%, 100% {{ transform: scale(.72); }} 50% {{ transform: scale(1); }} }}
+.fase::before {{ content:"Inspire"; animation: fase 8s steps(1) infinite; }}
+@keyframes fase {{ 0% {{ content:"Inspire"; }} 50% {{ content:"Expire"; }} }}
+.fase {{ font-size:22px; color:var(--fg); display:block; margin-bottom:6px; }}
+@media (prefers-reduced-motion: reduce) {{ .ring {{ animation:none; }} .fase::before {{ content:"Respire devagar"; animation:none; }} }}
+</style></head><body><main>
+<div class="eyebrow">Pausa</div>
+<svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+  <path d="M82.17 23 A42 42 0 1 1 57.29 8.64" fill="none" stroke="{p['fg']}" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="72.5" cy="14.5" r="2.6" fill="{SELO}"/>
+</svg>
+<span class="fase" aria-live="polite"></span>
+<p class="restante-frase">Faltam <span class="restante">{minutes:02d}:00</span> de pausa.</p>
+<a class="btn primary" href="{INTERNAL}/acao/sessao">Entrar de novo</a><br>
+<a class="btn quiet" href="{INTERNAL}/acao/fim-pausa">Terminar a pausa</a>
+<div class="principle">Levante, beba água, olhe para longe.</div>
+</main>{_countdown(ends_at, "Pausa concluída.")}</body></html>"""
+
+
+def _fmt_h(seconds: int) -> str:
+    m = seconds // 60
+    return f"{m // 60} h {m % 60:02d}" if m >= 60 else f"{m} min"
+
+
+def week_html(stats: dict, theme: str = "claro") -> str:
+    days = stats["dias"]
+    top = max((d["segundos"] for d in days), default=0) or 1
+    bars = "".join(
+        f'<div class="day"><div class="bar"><i style="height:{max(2, round(d["segundos"] / top * 100))}%"></i></div>'
+        f'<b>{_fmt_h(d["segundos"]) if d["segundos"] else "–"}</b><span>{escape(d["rotulo"])}</span></div>'
+        for d in days)
+    r = stats["respostas"]
+    sites = "".join(f'<div class="cmd"><span>{escape(h)}</span><span class="keys">{_fmt_h(sec)}</span></div>'
+                    for h, sec in stats["sites"]) or '<div class="cmd"><span>Nenhum site registrado.</span></div>'
+    empty = "" if stats["sessoes"] else "<p>Nenhuma sessão nos últimos 7 dias. A primeira começa com uma intenção.</p>"
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Sua semana</title><style>{_vars(theme)}{_CSS}
+.week {{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:10px; margin:18px 0 8px; }}
+.day {{ display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; color:var(--muted); }}
+.day b {{ font-weight:400; color:var(--fg); font-size:12px; white-space:nowrap; }}
+.bar {{ height:120px; width:100%; max-width:36px; display:flex; align-items:flex-end; background:var(--line); border-radius:8px; overflow:hidden; }}
+.bar i {{ display:block; width:100%; background:var(--accent); border-radius:8px; }}
+.nums {{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin:18px 0; }}
+.nums div {{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }}
+.nums b {{ display:block; font-size:26px; font-weight:400; color:var(--fg); }}
+.nums span {{ font-size:13px; color:var(--muted); }}
+</style></head><body><main class="home">
+<div class="eyebrow">Reflect · últimos 7 dias</div>
+<h1>{_fmt_h(stats["total_s"])} de foco em {stats["sessoes"]} {"sessão" if stats["sessoes"] == 1 else "sessões"}.</h1>
+{empty}
+<div class="week">{bars}</div>
+<div class="nums">
+  <div><b>{r["sim"]}</b><span>fiz o que pretendia</span></div>
+  <div><b>{r["em_parte"]}</b><span>fiz em parte</span></div>
+  <div><b>{r["nao"]}</b><span>não fiz</span></div>
+  <div><b>{stats["distracoes"]}</b><span>distrações evitadas</span></div>
+  <div><b>{stats["anuncios"]}</b><span>anúncios bloqueados em sessão</span></div>
+  <div><b>{len(stats["sites"])}</b><span>sites principais</span></div>
+</div>
+<div class="label">Onde o tempo foi</div>
+<div class="cmds" style="column-count:1"><div>{sites}</div></div>
+<a class="btn primary" style="margin-top:26px" href="{INTERNAL}/acao/sessao">Entrar no modo foco</a>
+<div class="principle">{escape(PRINCIPIO)}</div>
+</main></body></html>"""
+
+
+def welcome_html(theme: str = "claro") -> str:
+    steps = [
+        ("Enter", "Cada sessão começa com uma intenção e um tempo: 25, 50 ou 90 minutos."),
+        ("Focus", "A interface some. Sites que distraem ganham uma pausa gentil, nunca uma proibição."),
+        ("Reflect", "No fim, um resumo honesto de onde o tempo foi. Sem culpa."),
+    ]
+    cards = "".join(f'<div><b>{t}</b><span>{escape(d)}</span></div>' for t, d in steps)
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Bem-vindo ao MODO</title><style>{_vars(theme)}{_CSS}
+.steps {{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin:26px 0; text-align:left; }}
+.steps div {{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }}
+.steps b {{ display:block; color:var(--accent); font-weight:400; letter-spacing:.12em; margin-bottom:6px; }}
+.steps span {{ font-size:14px; color:var(--muted); line-height:1.5; }}
+@media (max-width:620px) {{ .steps {{ grid-template-columns:minmax(0, 1fr); }} }}
+</style></head><body><main class="home">
+{_mark(theme)}
+<div class="brand"><b>MODO</b>{escape(TAGLINE)}</div>
+<h1>Um navegador para fazer uma coisa de cada vez.</h1>
+<div class="steps">{cards}</div>
+<p>Aperte <kbd>Ctrl</kbd> <kbd>K</kbd> a qualquer momento para abrir sites e comandos.</p>
+<a class="btn primary" href="{INTERNAL}/acao/sessao">Entrar no modo foco</a><br>
+<a class="btn quiet" href="{INTERNAL}/acao/inicio">Só navegar por enquanto</a>
+<div class="principle">{escape(PRINCIPIO)}</div>
+</main></body></html>"""
+
+
+def news_html(version: str, notes: list[tuple[str, str]], theme: str = "claro") -> str:
+    items = "".join(f'<div class="cmd" style="display:block"><b style="font-weight:500">{escape(t)}</b>'
+                    f'<div style="color:var(--muted)">{escape(d)}</div></div>' for t, d in notes)
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Novidades do MODO</title><style>{_vars(theme)}{_CSS}</style></head><body><main class="home">
+{_mark(theme)}
+<div class="eyebrow">Atualizado</div>
+<h1>O que há de novo no MODO {escape(version)}</h1>
+<div class="cmds" style="column-count:1"><div>{items}</div></div>
+<a class="btn primary" style="margin-top:26px" href="{INTERNAL}/acao/inicio">Continuar</a>
+</main></body></html>"""

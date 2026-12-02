@@ -75,6 +75,8 @@ QPushButton:checked { background: $sel; border-color: $line2; }
                      padding: 12px 14px; font-size: 16px; background: transparent; }
 #palette QListWidget::item { padding: 8px 12px; }
 
+#findBar { background: $surface; border: 1px solid $line2; border-radius: 12px; }
+#findBar QLineEdit { border: none; background: transparent; padding: 6px 4px; font-size: 14px; }
 #updateBar { background: $surface; border: 1px solid $line2; border-radius: 12px; }
 #updateBar QPushButton { padding: 6px 14px; }
 #toast { background: $fg; color: $bg; border-radius: 10px; padding: 10px 16px; }

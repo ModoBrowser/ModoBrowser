@@ -18,12 +18,17 @@ os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox --disable-gpu 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pytest  # noqa: E402
+from PyQt6 import QtWebEngineWidgets  # noqa: E402,F401  (precisa vir antes de criar a QApplication)
 
 PAGES = {
     "/": ("text/html", "<html><head><title>Inicio</title></head><body><h1>Pagina local</h1>"
                        "<p>foco foco foco</p><a id='baixar' href='/arquivo.txt'>baixar</a></body></html>"),
     "/outra": ("text/html", "<html><head><title>Outra</title></head><body>outra pagina</body></html>"),
     "/anuncio.js": ("application/javascript", "window.anuncio = true;"),
+    "/com-anuncio": ("text/html", "<html><head><title>Com anuncio</title>"
+                                  "<script src='https://securepubads.doubleclick.net/tag/js/gpt.js'></script>"
+                                  "<script src='https://www.googletagmanager.com/gtag/js'></script>"
+                                  "</head><body>texto</body></html>"),
 }
 
 
@@ -68,9 +73,11 @@ def home(monkeypatch):
             "verificar_atualizacoes": False,
             "pasta_downloads": str(base / "downloads"),
             "distracoes": ["127.0.0.1"],
-            "primeiro_uso": False,
         }
         (base / "dados" / "config.json").write_text(json.dumps(config), encoding="utf-8")
+        from modo import __version__
+        # Sem boas-vindas nem novidades: a primeira aba abre direto na nova aba.
+        (base / "dados" / "estado.json").write_text(json.dumps({"versao_vista": __version__}), encoding="utf-8")
         monkeypatch.setenv("MODO_HOME", str(base / "dados"))
         yield base
 

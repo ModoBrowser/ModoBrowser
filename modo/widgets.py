@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
 
 from . import PRINCIPIO, TAGLINE
 from .logo import SELO, TINTA, mark_svg
-from .util import fmt_duration, normalize
+from .util import fmt_duration, normalize, parse_sites
 
 Entry = tuple[str, str, Callable[[], None]]  # (texto, dica à direita, ação)
 
@@ -96,6 +96,63 @@ class UpdateBanner(QFrame):
 
 
 # ---------------------------------------------------------------------------
+# Buscar na página (Ctrl+F)
+# ---------------------------------------------------------------------------
+class FindBar(QFrame):
+    def __init__(self, parent: QWidget, on_find: Callable[[str, bool], None], on_close: Callable[[], None]):
+        super().__init__(parent)
+        self.setObjectName("findBar")
+        self.on_find, self.on_close = on_find, on_close
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(12, 6, 6, 6)
+        lay.setSpacing(4)
+        self.edit = QLineEdit(placeholderText="Buscar na página")
+        self.edit.setMinimumWidth(220)
+        self.edit.textChanged.connect(lambda t: self.on_find(t, False))
+        self.edit.installEventFilter(self)
+        self.count = QLabel(objectName="muted")
+        self.count.setMinimumWidth(54)
+        prev = QToolButton(text="↑", objectName="tabClose")
+        prev.setToolTip("Anterior (Shift+Enter)")
+        prev.clicked.connect(lambda: self.on_find(self.edit.text(), True))
+        nxt = QToolButton(text="↓", objectName="tabClose")
+        nxt.setToolTip("Próxima (Enter)")
+        nxt.clicked.connect(lambda: self.on_find(self.edit.text(), False))
+        close = QToolButton(text="×", objectName="tabClose")
+        close.setToolTip("Fechar (Esc)")
+        close.clicked.connect(self.on_close)
+        for wdg in (self.edit, self.count, prev, nxt, close):
+            lay.addWidget(wdg)
+        self.hide()
+
+    def open(self, top: int) -> None:
+        self.adjustSize()
+        p = self.parentWidget()
+        self.move(p.width() - self.width() - 16, top + 12)
+        self.show()
+        self.raise_()
+        self.edit.setFocus()
+        self.edit.selectAll()
+
+    def set_result(self, active: int, total: int) -> None:
+        if not self.edit.text():
+            self.count.setText("")
+        else:
+            self.count.setText(f"{active}/{total}" if total else "nada")
+
+    def eventFilter(self, obj, event) -> bool:
+        if obj is self.edit and event.type() == QEvent.Type.KeyPress:
+            if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                backward = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+                self.on_find(self.edit.text(), backward)
+                return True
+            if event.key() == Qt.Key.Key_Escape:
+                self.on_close()
+                return True
+        return super().eventFilter(obj, event)
+
+
+# ---------------------------------------------------------------------------
 # Barra lateral (abas + ler depois)
 # ---------------------------------------------------------------------------
 class _TabRow(QWidget):
@@ -136,6 +193,11 @@ class Sidebar(QFrame):
         self.read_later = QListWidget()
         self.read_later.itemClicked.connect(self._rl_clicked)
 
+        self.dl_title = QLabel("Downloads", objectName="sideTitle")
+        self.downloads = QListWidget()
+        self.downloads.setMaximumHeight(130)
+        self.downloads.itemClicked.connect(self._dl_clicked)
+
         self.session_btn = QPushButton(objectName="primary")
         self.session_btn.clicked.connect(win.toggle_session)
         hint = QLabel("MODO · Ctrl+K comandos · Ctrl+B fixar", objectName="sideHint")
@@ -146,6 +208,8 @@ class Sidebar(QFrame):
         lay.addSpacing(14)
         lay.addWidget(self.rl_title)
         lay.addWidget(self.read_later, 2)
+        lay.addWidget(self.dl_title)
+        lay.addWidget(self.downloads)
         lay.addWidget(self.session_btn)
         lay.addWidget(hint)
         self.hide()
@@ -168,6 +232,8 @@ class Sidebar(QFrame):
             if tab is current:
                 item.setSelected(True)
 
+        self.refresh_downloads()
+
         self.read_later.clear()
         items = win.store.read_later
         self.rl_title.setText(f"Ler depois  {len(items)}")
@@ -178,6 +244,27 @@ class Sidebar(QFrame):
             self.read_later.addItem(item)
 
         self.session_btn.setText("Sair do modo foco" if win.session else "Entrar no modo foco")
+
+    def refresh_downloads(self) -> None:
+        downloads = self.win.downloads[:6]
+        self.dl_title.setVisible(bool(downloads))
+        self.downloads.setVisible(bool(downloads))
+        self.downloads.clear()
+        for i, d in enumerate(downloads):
+            if d["estado"] == "baixando":
+                text = f"{d['nome']}  ·  {d['pct']}%"
+            elif d["estado"] == "concluido":
+                text = d["nome"]
+            else:
+                text = f"{d['nome']}  ·  falhou"
+            item = QListWidgetItem(text)
+            item.setToolTip(d["caminho"])
+            item.setData(Qt.ItemDataRole.UserRole, i)
+            self.downloads.addItem(item)
+
+    def _dl_clicked(self, item: QListWidgetItem) -> None:
+        idx = item.data(Qt.ItemDataRole.UserRole)
+        QTimer.singleShot(0, lambda: self.win.open_download(idx))
 
     def _tab_clicked(self, item: QListWidgetItem) -> None:
         idx = item.data(Qt.ItemDataRole.UserRole)
@@ -333,11 +420,15 @@ class _Screen(QFrame):
 class EnterScreen(_Screen):
     """Enter: a sessão começa com uma intenção."""
 
-    def __init__(self, parent: QWidget, on_enter: Callable[[str, int], None], on_cancel: Callable[[], None]):
+    def __init__(self, parent: QWidget, on_enter: Callable[[str, int, list], None], on_cancel: Callable[[], None]):
         super().__init__(parent, TAGLINE)
         self.on_enter, self.on_cancel = on_enter, on_cancel
+        self.recents: list[dict] = []
 
         self._title("ENTER", "Qual é a sua intenção agora?")
+        self.recent_row = QHBoxLayout()
+        self.recent_row.setSpacing(6)
+        self.col.addLayout(self.recent_row)
         self.col.addSpacing(8)
         self.edit = QLineEdit(placeholderText="Terminar o relatório")
         self.edit.returnPressed.connect(self._submit)
@@ -360,6 +451,25 @@ class EnterScreen(_Screen):
         row.addStretch(1)
         self.col.addLayout(row)
 
+        self.col.addWidget(QLabel("Como proteger o foco?", objectName="muted"))
+        mode_row = QHBoxLayout()
+        self.mode = QButtonGroup(self)
+        self.mode_avoid = QPushButton("Evitar distrações", objectName="choice", checkable=True)
+        self.mode_only = QPushButton("Só estes sites", objectName="choice", checkable=True)
+        for b in (self.mode_avoid, self.mode_only):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.mode.addButton(b)
+            mode_row.addWidget(b)
+        mode_row.addStretch(1)
+        self.mode_avoid.setChecked(True)
+        self.col.addLayout(mode_row)
+        self.sites = QLineEdit(placeholderText="docs.google.com, github.com")
+        self.sites.textChanged.connect(lambda _: self.error.setText(""))
+        self.sites.returnPressed.connect(self._submit)
+        self.sites.hide()
+        self.col.addWidget(self.sites)
+        self.mode_only.toggled.connect(self._mode_changed)
+
         self.col.addSpacing(18)
         enter = QPushButton("Entrar", objectName="primary")
         enter.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -369,11 +479,39 @@ class EnterScreen(_Screen):
         self.col.addWidget(enter)
         self.col.addWidget(later)
 
-    def open(self) -> None:
+    def _mode_changed(self, only: bool) -> None:
+        self.sites.setVisible(only)
+        if only:
+            self.sites.setFocus()
+
+    def open(self, recents: list[dict] | None = None) -> None:
         self.edit.clear()
+        self.sites.clear()
+        self.mode_avoid.setChecked(True)
         self.error.setText("")
+        _clear(self.recent_row)
+        self.recents = recents or []
+        for r in self.recents[:3]:
+            text = f"{r.get('intencao', '')} · {int(r.get('minutos', 25))} min"
+            b = QPushButton(text, objectName="choice")
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setToolTip("Preencher com esta intenção")
+            b.clicked.connect(lambda _=False, it=r: self.fill(it))
+            self.recent_row.addWidget(b)
+        if self.recents:
+            self.recent_row.addStretch(1)
         self.cover()
         self.edit.setFocus()
+
+    def fill(self, r: dict) -> None:
+        self.edit.setText(r.get("intencao", ""))
+        minutes = int(r.get("minutos", 50))
+        for b in self.group.buttons():
+            if int(b.property("minutes")) == minutes:
+                b.setChecked(True)
+        sites = r.get("sites") or []
+        (self.mode_only if sites else self.mode_avoid).setChecked(True)
+        self.sites.setText(", ".join(sites))
 
     def cancel(self) -> None:
         self.hide()
@@ -385,8 +523,13 @@ class EnterScreen(_Screen):
             self.error.setText("Escreva sua intenção para entrar.")
             self.edit.setFocus()
             return
+        sites = parse_sites(self.sites.text()) if self.mode_only.isChecked() else []
+        if self.mode_only.isChecked() and not sites:
+            self.error.setText("Escreva pelo menos um site, como docs.google.com.")
+            self.sites.setFocus()
+            return
         self.hide()
-        self.on_enter(intention, int(self.group.checkedButton().property("minutes")))
+        self.on_enter(intention, int(self.group.checkedButton().property("minutes")), sites)
 
 
 class ReflectScreen(_Screen):
@@ -394,9 +537,10 @@ class ReflectScreen(_Screen):
 
     ANSWERS = (("sim", "Sim"), ("em_parte", "Em parte"), ("nao", "Não"))
 
-    def __init__(self, parent: QWidget, on_done: Callable[[str | None], None]):
+    def __init__(self, parent: QWidget, on_done: Callable[[str | None, bool], None]):
         super().__init__(parent, PRINCIPIO)
         self.on_done = on_done
+        self.answer: str | None = None
 
     def open(self, s: dict) -> None:
         _clear(self.col)
@@ -433,6 +577,9 @@ class ReflectScreen(_Screen):
         n = s["distracoes_evitadas"]
         self.col.addWidget(QLabel(f"{n} distração evitada" if n == 1 else f"{n} distrações evitadas",
                                   objectName="siteName"))
+        ads = int(s.get("anuncios_bloqueados", 0))
+        if ads:
+            self.col.addWidget(QLabel(f"{ads} anúncios e rastreadores bloqueados", objectName="siteName"))
         notes = s["notificacoes"]
         if notes:
             titles = ", ".join(dict.fromkeys(t for t, _ in notes))
@@ -442,20 +589,29 @@ class ReflectScreen(_Screen):
 
         self.col.addSpacing(22)
         self.col.addWidget(QLabel("Você fez o que pretendia?", objectName="muted"))
+        self.answer = None
         row = QHBoxLayout()
+        self.answers = QButtonGroup(self)
         for key, label in self.ANSWERS:
-            b = QPushButton(label, objectName="choice")
+            b = QPushButton(label, objectName="choice", checkable=True)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.clicked.connect(lambda _=False, k=key: self.finish(k))
+            b.clicked.connect(lambda _=False, k=key: setattr(self, "answer", k))
+            self.answers.addButton(b)
             row.addWidget(b)
         row.addStretch(1)
         self.col.addLayout(row)
-        skip = QPushButton("Continuar sem responder", objectName="quiet")
-        skip.clicked.connect(lambda: self.finish(None))
-        self.col.addSpacing(6)
-        self.col.addWidget(skip)
+
+        self.col.addSpacing(18)
+        go = QPushButton("Continuar", objectName="primary")
+        go.setCursor(Qt.CursorShape.PointingHandCursor)
+        go.clicked.connect(lambda: self.finish(self.answer))
+        pause = QPushButton("Fazer uma pausa de 5 minutos", objectName="choice")
+        pause.setCursor(Qt.CursorShape.PointingHandCursor)
+        pause.clicked.connect(lambda: self.finish(self.answer, pause=True))
+        self.col.addWidget(go)
+        self.col.addWidget(pause)
         self.cover()
 
-    def finish(self, answer: str | None) -> None:
+    def finish(self, answer: str | None, pause: bool = False) -> None:
         self.hide()
-        self.on_done(answer)
+        self.on_done(answer, pause)
