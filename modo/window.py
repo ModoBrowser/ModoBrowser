@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
 )
 
 from . import __version__
-from .config import Store
+from .config import Store, default_dir
 from .koala import FECHAR as FECHAR_COALA, FRASES as FRASES_COALA, koala_html
 from . import adblock
 from .novidades import notes_for
@@ -99,6 +99,24 @@ class _KoalaPage(QWebEnginePage):
         return super().acceptNavigationRequest(url, nav_type, is_main_frame)
 
 
+_PROFILES: dict[str, QWebEngineProfile] = {}
+
+
+def _profile_for(store: Store) -> QWebEngineProfile:
+    """Um perfil (cookies, logins, cache) por pasta de dados, reaproveitado entre janelas.
+
+    O Chromium não aceita dois perfis abertos com o mesmo nome. A pasta padrão
+    (~/.modo) mantém o nome "modo" para não perder os logins de quem já usa.
+    """
+    import hashlib
+    name = "modo" if store.dir.resolve() == default_dir().resolve() else \
+        "modo-" + hashlib.sha1(str(store.dir.resolve()).encode()).hexdigest()[:10]
+    if name not in _PROFILES:
+        # O perfil pertence ao aplicativo, para ser destruído depois das páginas.
+        _PROFILES[name] = QWebEngineProfile(name, QApplication.instance())
+    return _PROFILES[name]
+
+
 class AdInterceptor(QWebEngineUrlRequestInterceptor):
     """Bloqueia anúncios e rastreadores de terceiros (veja modo/adblock.py)."""
 
@@ -167,9 +185,8 @@ class MainWindow(QMainWindow):
         self._pending_summary: dict | None = None  # sessão encerrada aguardando o Reflect
         self.apply_theme()
 
-        # O perfil pertence ao aplicativo, para ser destruído depois das páginas.
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.profile = QWebEngineProfile("modo", QApplication.instance())
+        self.profile = _profile_for(self.store)
         try:
             self.profile.setNotificationPresenter(self._present_notification)
         except AttributeError:
@@ -1087,6 +1104,11 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------
     def closeEvent(self, event) -> None:
+        try:
+            self.profile.downloadRequested.disconnect(self._on_download)
+        except TypeError:
+            pass
+        self.profile.setUrlRequestInterceptor(None)
         if self.session:
             self.store.log_session(self.session.summary())
         elif self._pending_summary is not None:

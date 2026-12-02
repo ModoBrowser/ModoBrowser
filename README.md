@@ -46,6 +46,8 @@ pip install -r requirements.txt
 python main.py
 ```
 
+Para rodar os testes da lógica (não precisam abrir janela). Os testes de interface (`tests_gui/`) rodam no GitHub Actions com o app aberto numa tela virtual; localmente: `pip install -r requirements-dev.txt` e `python -m pytest`.
+
 Para rodar os testes da lógica (não precisam abrir janela):
 
 ```bash
@@ -116,6 +118,19 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 3. Ao abrir um site da lista de distrações, aparece uma tela de pausa com três opções: voltar ao foco, guardar para depois ou liberar por 5 minutos.
 4. Notificações de sites ficam guardadas até o fim da sessão.
 5. **Reflect**: no fim, uma tela mostra onde o tempo foi, quantas distrações você evitou e pergunta "Você fez o que pretendia?". A resposta fica guardada no histórico.
+
+### Mais recursos (0.2.0)
+
+- **Só estes sites**: no Enter, escolha os sites da tarefa; todo o resto ganha a pausa gentil.
+- **Intenções recentes**: as últimas intenções viram atalhos no Enter e na nova aba.
+- **Pausa com respiração**: depois do Reflect, 5 minutos guiados antes da próxima sessão.
+- **Respiro antes de liberar**: na tela de pausa, "Abrir por 5 minutos" só aparece depois de 5 segundos.
+- **Sua semana** (`Ctrl+Shift+S`): horas de foco, respostas do Reflect, distrações evitadas e sites principais.
+- **Downloads** na pasta Downloads do sistema (ou `pasta_downloads` no `config.json`), com progresso na barra lateral.
+- **Buscar na página** (`Ctrl+F`), **zoom** (`Ctrl +`, `Ctrl −`, `Ctrl+0`), **salvar em PDF** (`Ctrl+P`) e **reabrir aba** (`Ctrl+Shift+T`).
+- **Histórico** pesquisável na barra de comandos (desligue com `guardar_historico`).
+- **Bloqueador de anúncios e rastreadores** de terceiros (`bloquear_anuncios`), desligável por site na barra de comandos.
+- **Boas-vindas** no primeiro uso e **O que há de novo** depois de cada atualização.
 
 ### Visual
 

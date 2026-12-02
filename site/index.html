@@ -469,12 +469,17 @@ const APOIO = {
     ['Modo leitura', 'Só o texto do artigo, sem anúncios, banners ou barras laterais.', '<path d="M4 6h16M4 10h16M4 14h10M4 18h12"/>'],
     ['Notificações em espera', 'Durante a sessão, avisos de sites ficam guardados e aparecem no Reflect.', '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'],
     ['Abas que se arquivam', 'Abas paradas há seis horas vão sozinhas para a fila de leitura.', '<rect x="3" y="5" width="18" height="4" rx="1"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>'],
+    ['Só estes sites', 'No Enter, escolha os sites da tarefa: todo o resto ganha a pausa gentil.', '<circle cx="12" cy="12" r="8"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>'],
+    ['Pausa com respiração', 'Depois de uma sessão, 5 minutos para respirar antes da próxima.', '<path d="M3 12c3-4 6-4 9 0s6 4 9 0"/><path d="M3 17c3-4 6-4 9 0s6 4 9 0" opacity=".5"/>'],
+    ['Sua semana', 'Horas de foco, intenções cumpridas e o que mais tirou sua atenção nos últimos 7 dias.', '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
+    ['Menos anúncios', 'Anúncios e rastreadores conhecidos são bloqueados. Dá para desligar por site.', '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>'],
     ['Tom que acompanha o dia', 'Claro de dia, mais quente depois das 19h e escuro quando o sistema está escuro.', '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'],
   ];
   document.getElementById('feat').innerHTML = feats.map(([t, d, p]) => `<div>${icon(p)}<h3>${t}</h3><p>${d}</p></div>`).join('');
 
   const keys = [['Ctrl', 'K', 'Barra de comandos'], ['Ctrl', 'Shift', 'F', 'Entrar ou sair do modo foco'], ['Ctrl', 'D', 'Guardar para ler depois'],
-    ['Alt', 'R', 'Modo leitura'], ['Ctrl', 'B', 'Mostrar as abas'], ['Esc', 'Fechar o que estiver aberto']];
+    ['Ctrl', 'F', 'Buscar na página'], ['Ctrl', 'Shift', 'T', 'Reabrir aba fechada'], ['Ctrl', 'P', 'Salvar página em PDF'],
+    ['Ctrl', 'Shift', 'S', 'Sua semana'], ['Alt', 'R', 'Modo leitura'], ['Ctrl', 'B', 'Mostrar as abas'], ['Esc', 'Fechar o que estiver aberto']];
   document.getElementById('keys').innerHTML = keys.map(k => {
     const what = k[k.length - 1];
     return `<tr><td>${k.slice(0, -1).map(x => `<kbd>${x}</kbd>`).join(' ')}</td><td>${what}</td></tr>`;
