@@ -10,7 +10,7 @@ Para publicar de graça: GitHub Pages (Settings → Pages → pasta `/site`, em 
 público), Netlify ou Cloudflare Pages arrastando esta pasta.
 
 Os botões de download apontam para a Release v0.1.0 em
-`github.com/joaobaptista/navegador/releases`. Ao lançar uma versão nova, atualize a
+`github.com/ModoBrowser/modo/releases`. Ao lançar uma versão nova, atualize a
 constante `FILE` e os tamanhos no fim do `index.html`.
 
 ## Doações por PIX

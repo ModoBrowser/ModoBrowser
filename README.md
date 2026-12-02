@@ -14,6 +14,8 @@ Um navegador para fazer uma coisa de cada vez. Minimalista, inteligente, silenci
 
 Feito em Python com PyQt6. O motor por baixo é o Chromium, via QtWebEngine.
 
+**Baixe a versão mais recente em [Releases](https://github.com/ModoBrowser/modo/releases/latest).** O site do projeto está na pasta [`site/`](site/).
+
 ### Marca
 
 O símbolo é **o monge dentro do ensō**: sentar, respirar, uma coisa de cada vez. A abertura do círculo guarda o selo.
