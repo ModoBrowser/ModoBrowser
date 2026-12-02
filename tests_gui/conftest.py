@@ -86,14 +86,21 @@ def home(monkeypatch):
 def win(qtbot, home):
     from modo.window import MainWindow
 
-    w = MainWindow()
-    qtbot.addWidget(w)
+    w = MainWindow()  # apaga-se sozinha ao fechar (WA_DeleteOnClose), então não vai para o qtbot.addWidget
     w.resize(1200, 800)
     w.show()
     qtbot.waitExposed(w)
     qtbot.waitUntil(lambda: w.current_tab() is not None and w.current_tab().title() != "", timeout=15000)
     yield w
-    w.close()
+    close_window(qtbot, w)
+
+
+def close_window(qtbot, w):
+    from PyQt6 import sip
+
+    if not sip.isdeleted(w):
+        w.close()
+    qtbot.wait(50)
 
 
 def load(qtbot, win, url, timeout=15000):

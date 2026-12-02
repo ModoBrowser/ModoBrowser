@@ -4,7 +4,7 @@ import json
 
 from PyQt6.QtCore import QUrl
 
-from conftest import load
+from conftest import close_window, load
 
 
 def title_is(win, text):
@@ -56,7 +56,7 @@ def test_download(win, qtbot, server, home):
     load(qtbot, win, url + "/")
     win.current_tab().page.runJavaScript("document.getElementById('baixar').click()")
     destino = home / "downloads" / "arquivo.txt"
-    qtbot.waitUntil(lambda: win.downloads and win.downloads[0]["estado"] == "concluido", timeout=20000)
+    qtbot.waitUntil(lambda: bool(win.downloads) and win.downloads[0]["estado"] == "concluido", timeout=20000)
     assert destino.exists() and destino.stat().st_size > 100
 
 
@@ -134,7 +134,6 @@ def test_semana(win, qtbot):
 def _nova_janela(qtbot):
     from modo.window import MainWindow
     w = MainWindow()
-    qtbot.addWidget(w)
     w.show()
     return w
 
@@ -143,14 +142,14 @@ def test_boas_vindas_no_primeiro_uso(qtbot, home):
     (home / "dados" / "estado.json").unlink()
     w = _nova_janela(qtbot)
     qtbot.waitUntil(title_is(w, "Bem-vindo ao MODO"), timeout=15000)
-    w.close()
+    close_window(qtbot, w)
 
 
 def test_novidades_depois_de_atualizar(qtbot, home):
     (home / "dados" / "estado.json").write_text(json.dumps({"versao_vista": "0.1.2", "ultima_verificacao": 1}))
     w = _nova_janela(qtbot)
     qtbot.waitUntil(title_is(w, "Novidades do MODO"), timeout=15000)
-    w.close()
+    close_window(qtbot, w)
 
 
 def test_coala(win):
