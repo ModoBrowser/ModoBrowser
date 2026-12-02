@@ -1,5 +1,6 @@
 """Janela principal do MODO."""
 
+import sys
 import time
 from datetime import datetime
 
@@ -194,6 +195,11 @@ class MainWindow(QMainWindow):
         sc("Ctrl+Tab", lambda: self._cycle_tab(1))
         sc("Ctrl+Shift+Tab", lambda: self._cycle_tab(-1))
         sc("Esc", self._escape)
+        if sys.platform == "darwin":
+            # No Mac, Ctrl vira ⌘ e ⌘Tab é do sistema: trocar de aba usa ⌃Tab (Meta no Qt).
+            sc("Meta+Tab", lambda: self._cycle_tab(1))
+            sc("Meta+Shift+Tab", lambda: self._cycle_tab(-1))
+            sc("Ctrl+Meta+F", self.toggle_fullscreen)
 
     def _screen_open(self) -> bool:
         return self.enter_screen.isVisible() or self.reflect_screen.isVisible()
@@ -356,6 +362,7 @@ class MainWindow(QMainWindow):
             self.store.read_later,
             theme=self.theme,
             ends_at=s.started + s.duration if s else None,
+            mac=sys.platform == "darwin",
         )
         page.setHtml(html, QUrl(f"{INTERNAL}/nova-aba"))
 

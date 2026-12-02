@@ -123,6 +123,16 @@ class TestContador(unittest.TestCase):
         self.assertIn('class="restante">05:00<', html)
         self.assertIn("A sessão terminou.", html)
 
+    def test_comandos_na_pagina_inicial(self):
+        html = new_tab_html(None, None, [])
+        self.assertIn("Comandos úteis", html)
+        self.assertIn("<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>F</kbd>", html)
+        self.assertIn("duplicadas", html)
+        mac = new_tab_html(None, None, [], mac=True)
+        self.assertIn("<kbd>⌘</kbd><kbd>K</kbd>", mac)
+        self.assertIn("<kbd>⌃</kbd><kbd>⇥</kbd>", mac)  # próxima aba no Mac
+        self.assertNotIn("<kbd>Ctrl</kbd>", mac)
+
     def test_sem_sessao_sem_script(self):
         self.assertNotIn("<script>", new_tab_html(None, None, []))
 

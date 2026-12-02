@@ -45,6 +45,21 @@ kbd { border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-siz
 main { animation: surge .6s ease-out both; }
 .eyebrow { font-size:12px; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); margin-bottom:14px; }
 .principle { font-size:13px; color:var(--muted); margin-top:48px; }
+main.home { width:min(720px, 92vw); }
+.cmds { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 32px; text-align:left;
+        background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 22px 10px; margin-top:8px; }
+.cmds .wide { grid-column:1 / -1; }
+.gtitle { font-size:12px; letter-spacing:.08em; color:var(--accent); margin:6px 0 2px; }
+.cmd { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:7px 0;
+       border-top:1px solid var(--line); font-size:14px; }
+.gtitle + .cmd { border-top:none; }
+.cmd .keys { white-space:nowrap; display:flex; gap:4px; align-items:center; }
+.cmd .keys kbd { font-size:12px; padding:1px 7px; min-width:24px; text-align:center; }
+.cmd .sep { color:var(--muted); margin:0 3px; }
+.cmd .hint { color:var(--muted); text-align:right; }
+.cmd code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--line);
+            border-radius:6px; padding:1px 7px; color:var(--fg); }
+@media (max-width:620px) { .cmds { grid-template-columns:minmax(0, 1fr); } }
 .pill { display:inline-block; border:1px solid var(--line); border-radius:999px;
         padding:4px 14px; font-size:14px; color:var(--muted); margin-bottom:28px; }
 """
@@ -78,6 +93,64 @@ def _countdown(ends_at: float | None, done_text: str) -> str:
 </script>"""
 
 
+# Atalhos e comandos úteis mostrados na página inicial.
+# Cada atalho é uma lista de combinações; cada combinação, uma lista de teclas.
+# A segunda lista de cada item, se houver, é a do Mac quando difere.
+ATALHOS = {
+    "Navegar": [
+        ("Barra de comandos", [["Ctrl", "K"]], None),
+        ("Ir para um endereço", [["Ctrl", "L"]], None),
+        ("Nova aba · fechar", [["Ctrl", "T"], ["Ctrl", "W"]], None),
+        ("Próxima aba", [["Ctrl", "Tab"]], [["Meta", "Tab"]]),
+        ("Mostrar as abas", [["Ctrl", "B"]], None),
+        ("Voltar · avançar", [["Alt", "←"], ["Alt", "→"]], None),
+        ("Recarregar", [["Ctrl", "R"]], None),
+        ("Tela cheia", [["F11"]], [["Meta", "Ctrl", "F"]]),
+    ],
+    "Focar": [
+        ("Modo foco: entrar e sair", [["Ctrl", "Shift", "F"]], None),
+        ("Guardar para ler depois", [["Ctrl", "D"]], None),
+        ("Modo leitura", [["Alt", "R"]], None),
+        ("Fechar painéis abertos", [["Esc"]], None),
+    ],
+}
+
+# O que digitar na barra de comandos (Ctrl+K).
+DIGITE = [
+    (None, "Um endereço ou uma busca: abre na aba atual"),
+    ("ir para", "troca de aba pelo nome"),
+    ("ler depois", "abre um item da sua fila"),
+    ("duplicadas", "fecha abas repetidas"),
+    ("configurações", "distrações, limite de abas e tema"),
+]
+
+_MAC_KEYS = {"Ctrl": "⌘", "Alt": "⌥", "Shift": "⇧", "Meta": "⌃", "Tab": "⇥"}
+
+
+def _keys(combo: list[str], mac: bool) -> str:
+    return "".join(f"<kbd>{escape(_MAC_KEYS.get(k, k) if mac else k)}</kbd>" for k in combo)
+
+
+def commands_html(mac: bool = False) -> str:
+    """Lista de atalhos e comandos úteis da página inicial."""
+    groups = []
+    for title, rows in ATALHOS.items():
+        items = []
+        for label, combos, mac_combos in rows:
+            use = mac_combos if (mac and mac_combos) else combos
+            keys = '<span class="sep">·</span>'.join(_keys(c, mac) for c in use)
+            items.append(f'<div class="cmd"><span>{escape(label)}</span><span class="keys">{keys}</span></div>')
+        groups.append(f'<div class="group"><div class="gtitle">{escape(title)}</div>{"".join(items)}</div>')
+    typed = "".join(
+        f'<div class="cmd"><span>{escape(does)}</span></div>' if what is None else
+        f'<div class="cmd"><span><code>{escape(what)}</code></span><span class="hint">{escape(does)}</span></div>'
+        for what, does in DIGITE)
+    ctrl = "⌘" if mac else "Ctrl"
+    return (f'<div class="label">Comandos úteis</div><div class="cmds">{"".join(groups)}'
+            f'<div class="group wide"><div class="gtitle">Na barra de comandos ({ctrl}+K), digite</div>'
+            f'{typed}</div></div>')
+
+
 def _mark(theme: str) -> str:
     ink = PALETTES.get(theme, PALETTES["claro"])["fg"]
     return mark_svg(ink, SELO).replace("<svg ", '<svg class="mark" role="img" aria-label="MODO" ', 1)
@@ -94,7 +167,8 @@ def _greeting(hour: int) -> str:
 
 
 def new_tab_html(intention: str | None, remaining: str | None, read_later: list[dict],
-                 now: datetime | None = None, theme: str = "claro", ends_at: float | None = None) -> str:
+                 now: datetime | None = None, theme: str = "claro", ends_at: float | None = None,
+                 mac: bool = False) -> str:
     now = now or datetime.now()
     if intention:
         top = (f'<div class="pill">{escape(intention)} · <span class="restante-frase">faltam '
@@ -114,14 +188,15 @@ def new_tab_html(intention: str | None, remaining: str | None, read_later: list[
         items = f'<div class="label">Para ler depois</div><div class="list">{links}</div>'
 
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<title>Nova aba</title><style>{_vars(theme)}{_CSS}</style></head><body><main>
+<title>Nova aba</title><style>{_vars(theme)}{_CSS}</style></head><body><main class="home">
 {_mark(theme)}
 <div class="brand"><b>MODO</b>{escape(TAGLINE)}</div>
 {top}
 <h1>{_greeting(now.hour)}.</h1>
-<p>{now.strftime('%H:%M')} · Aperte <kbd>Ctrl</kbd> <kbd>K</kbd> para abrir um site ou um comando.</p>
+<p>{now.strftime('%H:%M')} · Aperte {_keys(["Ctrl", "K"], mac)} para abrir um site ou um comando.</p>
 {action}
 {items}
+{commands_html(mac)}
 </main>{_countdown(ends_at, "sessão concluída")}</body></html>"""
 
 
