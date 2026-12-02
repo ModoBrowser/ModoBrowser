@@ -5,6 +5,7 @@ import unittest
 from datetime import datetime
 
 from modo.config import Store
+from modo.koala import FECHAR, FRASES, koala_html
 from modo.pages import block_html, new_tab_html
 from modo.session import FocusSession
 from modo.styles import PALETTES, build_style, pick_palette
@@ -135,6 +136,16 @@ class TestContador(unittest.TestCase):
 
     def test_sem_sessao_sem_script(self):
         self.assertNotIn("<script>", new_tab_html(None, None, []))
+
+
+class TestCoala(unittest.TestCase):
+    def test_coala(self):
+        html = koala_html("escuro", 0)
+        self.assertIn(FECHAR, html)
+        self.assertIn(FRASES[0], html)
+        self.assertIn("@keyframes balanca", html)
+        self.assertIn(FRASES[1], koala_html("claro", 1))
+        self.assertIn(FRASES[0], koala_html("claro", len(FRASES)))  # volta ao começo
 
 
 class TestTema(unittest.TestCase):

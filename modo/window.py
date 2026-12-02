@@ -4,8 +4,8 @@ import sys
 import time
 from datetime import datetime
 
-from PyQt6.QtCore import QTimer, QUrl, QUrlQuery, Qt
-from PyQt6.QtGui import QCursor, QDesktopServices, QGuiApplication, QKeySequence, QShortcut
+from PyQt6.QtCore import QRectF, QTimer, QUrl, QUrlQuery, Qt
+from PyQt6.QtGui import QCursor, QDesktopServices, QGuiApplication, QKeySequence, QPainterPath, QRegion, QShortcut
 from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
 )
 
 from .config import Store
+from .koala import FECHAR as FECHAR_COALA, FRASES as FRASES_COALA, koala_html
 from .pages import INTERNAL, block_html, new_tab_html
 from .reader import READER_JS
 from .session import FocusSession
@@ -73,6 +74,20 @@ class _LinkCatcher(QWebEnginePage):
             QTimer.singleShot(0, lambda: self.win.limit_reached_save(link))
             QTimer.singleShot(0, self.deleteLater)
         return False
+
+
+class _KoalaPage(QWebEnginePage):
+    """Página do easter egg: um clique em qualquer lugar fecha o coala."""
+
+    def __init__(self, profile: QWebEngineProfile, on_close, parent=None):
+        super().__init__(profile, parent)
+        self.on_close = on_close
+
+    def acceptNavigationRequest(self, url: QUrl, nav_type, is_main_frame: bool) -> bool:
+        if url.toString() == FECHAR_COALA:
+            QTimer.singleShot(0, self.on_close)
+            return False
+        return super().acceptNavigationRequest(url, nav_type, is_main_frame)
 
 
 class Tab:
@@ -155,6 +170,9 @@ class MainWindow(QMainWindow):
         for screen in (self.enter_screen, self.reflect_screen):
             screen.set_ink(PALETTES[self.theme]["fg"])
         self.toast = Toast(self.container)
+        self.koala: QWebEngineView | None = None  # easter egg, criado no primeiro Ctrl+1
+        self._koala_count = 0
+        self._koala_timer = QTimer(self, singleShot=True, interval=9000, timeout=self.hide_koala)
 
         self._setup_shortcuts()
 
@@ -195,6 +213,7 @@ class MainWindow(QMainWindow):
         sc("Ctrl+Tab", lambda: self._cycle_tab(1))
         sc("Ctrl+Shift+Tab", lambda: self._cycle_tab(-1))
         sc("Esc", self._escape)
+        sc("Ctrl+1", self.show_koala)  # easter egg
         if sys.platform == "darwin":
             # No Mac, Ctrl vira ⌘ e ⌘Tab é do sistema: trocar de aba usa ⌃Tab (Meta no Qt).
             sc("Meta+Tab", lambda: self._cycle_tab(1))
@@ -210,7 +229,9 @@ class MainWindow(QMainWindow):
             tab.view.setFocus()
 
     def _escape(self) -> None:
-        if self.enter_screen.isVisible():
+        if self.koala is not None and self.koala.isVisible():
+            self.hide_koala()
+        elif self.enter_screen.isVisible():
             self.enter_screen.cancel()
         elif self.reflect_screen.isVisible():
             self.reflect_screen.finish(None)
@@ -569,6 +590,8 @@ class MainWindow(QMainWindow):
         for screen in (self.enter_screen, self.reflect_screen):
             if screen.isVisible():
                 screen.setGeometry(self.container.rect())
+        if self.koala is not None and self.koala.isVisible():
+            self._place_koala()
         if self.sidebar.isVisible():
             self.sidebar.setGeometry(0, 0, Sidebar.WIDTH, self.container.height())
         if self.palette.isVisible():
@@ -576,6 +599,39 @@ class MainWindow(QMainWindow):
 
     def toggle_fullscreen(self) -> None:
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
+
+    # ------------------------------------------------------------------
+    # Easter egg: Ctrl+1 (⌘1 no Mac) mostra um coala brincando num galho
+    # ------------------------------------------------------------------
+    KOALA_W, KOALA_H = 380, 460
+
+    def show_koala(self) -> None:
+        if self._screen_open():
+            return
+        if self.koala is None:
+            self.koala = QWebEngineView(self.container)
+            self.koala.setPage(_KoalaPage(self.profile, self.hide_koala, self.koala))
+            self.koala.setFixedSize(self.KOALA_W, self.KOALA_H)
+            path = QPainterPath()
+            path.addRoundedRect(QRectF(0, 0, self.KOALA_W, self.KOALA_H), 20, 20)
+            self.koala.setMask(QRegion(path.toFillPolygon().toPolygon()))
+        self.koala.page().setHtml(koala_html(self.theme, self._koala_count), QUrl(f"{INTERNAL}/coala"))
+        self._koala_count = (self._koala_count + 1) % len(FRASES_COALA)
+        self._place_koala()
+        self.koala.show()
+        self.koala.raise_()
+        self.toast.raise_()
+        self._koala_timer.start()
+
+    def _place_koala(self) -> None:
+        c = self.container
+        self.koala.move((c.width() - self.KOALA_W) // 2, max(0, (c.height() - self.KOALA_H) // 2))
+
+    def hide_koala(self) -> None:
+        self._koala_timer.stop()
+        if self.koala is not None and self.koala.isVisible():
+            self.koala.hide()
+            self._focus_page()
 
     # ------------------------------------------------------------------
     # Tema: claro de dia, mais quente à noite, escuro se o sistema estiver escuro
