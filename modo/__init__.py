@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 TAGLINE = "Enter your focus mode."
 PRINCIPIO = "MODO não controla o que você faz. Ajuda você a escolher como quer usar seu tempo."
