@@ -1,0 +1,99 @@
+"""Base dos testes de interface: abre o MODO de verdade numa tela virtual.
+
+Roda no GitHub Actions com xvfb (veja .github/workflows/testes.yml). Cada teste
+recebe uma janela nova, uma pasta de dados vazia e um pequeno servidor web local.
+"""
+
+import json
+import os
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
+os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox --disable-gpu --disable-dev-shm-usage")
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import pytest  # noqa: E402
+
+PAGES = {
+    "/": ("text/html", "<html><head><title>Inicio</title></head><body><h1>Pagina local</h1>"
+                       "<p>foco foco foco</p><a id='baixar' href='/arquivo.txt'>baixar</a></body></html>"),
+    "/outra": ("text/html", "<html><head><title>Outra</title></head><body>outra pagina</body></html>"),
+    "/anuncio.js": ("application/javascript", "window.anuncio = true;"),
+}
+
+
+class _Handler(BaseHTTPRequestHandler):
+    def do_GET(self):  # noqa: N802
+        if self.path == "/arquivo.txt":
+            body = b"conteudo do MODO\n" * 64
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", 'attachment; filename="arquivo.txt"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        kind, text = PAGES.get(self.path.split("?")[0], ("text/html", "<title>404</title>nada"))
+        body = text.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture(scope="session")
+def server():
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{httpd.server_port}", httpd.server_port
+    httpd.shutdown()
+
+
+@pytest.fixture
+def home(monkeypatch):
+    with tempfile.TemporaryDirectory() as d:
+        base = Path(d)
+        (base / "dados").mkdir()
+        (base / "downloads").mkdir()
+        config = {
+            "verificar_atualizacoes": False,
+            "pasta_downloads": str(base / "downloads"),
+            "distracoes": ["127.0.0.1"],
+            "primeiro_uso": False,
+        }
+        (base / "dados" / "config.json").write_text(json.dumps(config), encoding="utf-8")
+        monkeypatch.setenv("MODO_HOME", str(base / "dados"))
+        yield base
+
+
+@pytest.fixture
+def win(qtbot, home):
+    from modo.window import MainWindow
+
+    w = MainWindow()
+    qtbot.addWidget(w)
+    w.resize(1200, 800)
+    w.show()
+    qtbot.waitExposed(w)
+    qtbot.waitUntil(lambda: w.current_tab() is not None and w.current_tab().title() != "", timeout=15000)
+    yield w
+    w.close()
+
+
+def load(qtbot, win, url, timeout=15000):
+    """Abre um endereço na aba atual e espera terminar de carregar."""
+    from PyQt6.QtCore import QUrl
+
+    tab = win.current_tab()
+    with qtbot.waitSignal(tab.page.loadFinished, timeout=timeout):
+        tab.view.setUrl(QUrl(url))
+    return tab
