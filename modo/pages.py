@@ -48,7 +48,6 @@ main { animation: surge .6s ease-out both; }
 main.home { width:min(720px, 92vw); }
 .cmds { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 32px; text-align:left;
         background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 22px 10px; margin-top:8px; }
-.cmds .wide { grid-column:1 / -1; }
 .gtitle { font-size:12px; letter-spacing:.08em; color:var(--accent); margin:6px 0 2px; }
 .cmd { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:7px 0;
        border-top:1px solid var(--line); font-size:14px; }
@@ -56,9 +55,6 @@ main.home { width:min(720px, 92vw); }
 .cmd .keys { white-space:nowrap; display:flex; gap:4px; align-items:center; }
 .cmd .keys kbd { font-size:12px; padding:1px 7px; min-width:24px; text-align:center; }
 .cmd .sep { color:var(--muted); margin:0 3px; }
-.cmd .hint { color:var(--muted); text-align:right; }
-.cmd code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--line);
-            border-radius:6px; padding:1px 7px; color:var(--fg); }
 @media (max-width:620px) { .cmds { grid-template-columns:minmax(0, 1fr); } }
 .pill { display:inline-block; border:1px solid var(--line); border-radius:999px;
         padding:4px 14px; font-size:14px; color:var(--muted); margin-bottom:28px; }
@@ -115,15 +111,6 @@ ATALHOS = {
     ],
 }
 
-# O que digitar na barra de comandos (Ctrl+K).
-DIGITE = [
-    (None, "Um endereço ou uma busca: abre na aba atual"),
-    ("ir para", "troca de aba pelo nome"),
-    ("ler depois", "abre um item da sua fila"),
-    ("duplicadas", "fecha abas repetidas"),
-    ("configurações", "distrações, limite de abas e tema"),
-]
-
 _MAC_KEYS = {"Ctrl": "⌘", "Alt": "⌥", "Shift": "⇧", "Meta": "⌃", "Tab": "⇥"}
 
 
@@ -141,14 +128,7 @@ def commands_html(mac: bool = False) -> str:
             keys = '<span class="sep">·</span>'.join(_keys(c, mac) for c in use)
             items.append(f'<div class="cmd"><span>{escape(label)}</span><span class="keys">{keys}</span></div>')
         groups.append(f'<div class="group"><div class="gtitle">{escape(title)}</div>{"".join(items)}</div>')
-    typed = "".join(
-        f'<div class="cmd"><span>{escape(does)}</span></div>' if what is None else
-        f'<div class="cmd"><span><code>{escape(what)}</code></span><span class="hint">{escape(does)}</span></div>'
-        for what, does in DIGITE)
-    ctrl = "⌘" if mac else "Ctrl"
-    return (f'<div class="label">Comandos úteis</div><div class="cmds">{"".join(groups)}'
-            f'<div class="group wide"><div class="gtitle">Na barra de comandos ({ctrl}+K), digite</div>'
-            f'{typed}</div></div>')
+    return f'<div class="label">Comandos úteis</div><div class="cmds">{"".join(groups)}</div>'
 
 
 def _mark(theme: str) -> str:

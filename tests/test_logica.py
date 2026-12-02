@@ -131,7 +131,7 @@ class TestContador(unittest.TestCase):
         html = new_tab_html(None, None, [])
         self.assertIn("Comandos úteis", html)
         self.assertIn("<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>F</kbd>", html)
-        self.assertIn("duplicadas", html)
+        self.assertNotIn("Na barra de comandos", html)
         mac = new_tab_html(None, None, [], mac=True)
         self.assertIn("<kbd>⌘</kbd><kbd>K</kbd>", mac)
         self.assertIn("<kbd>⌃</kbd><kbd>⇥</kbd>", mac)  # próxima aba no Mac
