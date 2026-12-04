@@ -2,7 +2,11 @@
 
 import json
 import os
+import re
+import shutil
+import tempfile
 import time
+import unicodedata
 from pathlib import Path
 
 DEFAULTS = {
@@ -24,6 +28,9 @@ DEFAULTS = {
     "gestos_touchpad": True,         # deslizar dois dedos para os lados: voltar e avançar
     "leitura_automatica": True,      # durante uma sessão, artigos abrem no modo leitura
     "plugins_ativos": [],            # plugins do MODO ligados (pastas em ~/.modo/plugins)
+    "resumo_ia": False,              # resumo de página com IA (Claude). Desligado: o resumo é feito no computador
+    "ia_chave": "",                  # chave da API da Anthropic, só usada se resumo_ia estiver ligado
+    "ia_modelo": "claude-haiku-5-5",
     "atalhos_busca": {
         "w": "https://pt.wikipedia.org/w/index.php?search=",
         "yt": "https://www.youtube.com/results?search_query=",
@@ -48,6 +55,97 @@ DEFAULTS = {
 
 def default_dir() -> Path:
     return Path(os.environ.get("MODO_HOME", Path.home() / ".modo"))
+
+
+# Perfis -------------------------------------------------------------
+# O perfil principal é a própria pasta ~/.modo. Os outros ficam em ~/.modo/perfis/<nome>,
+# cada um com logins, histórico, abas e configurações separados.
+PROFILE_FILE = "perfil.json"
+_SHARED = ("config.json", "estado.json")  # o perfil novo começa com as preferências do principal
+
+
+def slugify(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "perfil"
+
+
+def profiles_root() -> Path:
+    return default_dir() / "perfis"
+
+
+def list_profiles() -> list[dict]:
+    """[{'nome': 'Trabalho', 'pasta': Path}], em ordem alfabética. Não inclui o principal."""
+    root = profiles_root()
+    found = []
+    if root.is_dir():
+        for folder in sorted(root.iterdir()):
+            meta = folder / PROFILE_FILE
+            if folder.is_dir() and meta.is_file():
+                try:
+                    name = json.loads(meta.read_text(encoding="utf-8")).get("nome") or folder.name
+                except (OSError, json.JSONDecodeError):
+                    name = folder.name
+                found.append({"nome": str(name), "pasta": folder})
+    return sorted(found, key=lambda p: p["nome"].lower())
+
+
+def create_profile(name: str) -> Path:
+    """Cria (ou devolve, se já existir) a pasta de um perfil."""
+    name = " ".join(name.split())[:40]
+    if not name:
+        raise ValueError("O perfil precisa de um nome.")
+    for p in list_profiles():
+        if p["nome"].lower() == name.lower():
+            return p["pasta"]
+    root = profiles_root()
+    folder = root / slugify(name)
+    i = 2
+    while folder.exists():
+        folder = root / f"{slugify(name)}-{i}"
+        i += 1
+    folder.mkdir(parents=True)
+    for shared in _SHARED:
+        if (default_dir() / shared).is_file():
+            shutil.copy2(default_dir() / shared, folder / shared)
+    (folder / PROFILE_FILE).write_text(json.dumps({"nome": name, "criado": time.time()}, ensure_ascii=False),
+                                       encoding="utf-8")
+    return folder
+
+
+def profile_name(directory: Path) -> str:
+    """Nome do perfil de uma pasta de dados ('' para o principal)."""
+    try:
+        return str(json.loads((Path(directory) / PROFILE_FILE).read_text(encoding="utf-8")).get("nome") or "")
+    except (OSError, json.JSONDecodeError):
+        return ""
+
+
+def private_dir(source: Path | None = None) -> Path:
+    """Pasta temporária para uma janela privada: leva as preferências, não guarda nada.
+
+    É apagada quando a janela fecha.
+    """
+    source = Path(source) if source else default_dir()
+    folder = Path(tempfile.mkdtemp(prefix="modo-privada-"))
+    for shared in _SHARED:
+        if (source / shared).is_file():
+            shutil.copy2(source / shared, folder / shared)
+    config_path = folder / "config.json"
+    try:
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        config = {}
+    config.update(guardar_historico=False, restaurar_abas=False, verificar_atualizacoes=False,
+                  sugestoes_busca=False, plugins_ativos=[])
+    config_path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
+    state_path = folder / "estado.json"
+    try:  # sessão em andamento fica com a janela de origem
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        state.pop("sessao_ativa", None)
+        state_path.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    except (OSError, json.JSONDecodeError):
+        pass
+    return folder
 
 
 class Store:
@@ -79,6 +177,60 @@ class Store:
 
     def save_config(self) -> None:
         self._save("config.json", self.config)
+
+    # Grupos de abas (guardados por intenção) -----------------------
+    def groups(self) -> list[dict]:
+        return self._load("grupos.json", [])
+
+    def save_group(self, name: str, tabs: list[dict]) -> dict:
+        """Guarda (ou substitui) um grupo. tabs = [{'url', 'titulo'}]."""
+        name = " ".join(name.split())[:80] or "Sem nome"
+        tabs = [{"url": t["url"], "titulo": t.get("titulo") or t["url"]} for t in tabs if t.get("url")]
+        groups = [g for g in self.groups() if g["nome"].lower() != name.lower()]
+        group = {"nome": name, "abas": tabs, "salvo": time.time()}
+        groups.insert(0, group)
+        self._save("grupos.json", groups[:30])
+        return group
+
+    def remove_group(self, name: str) -> None:
+        self._save("grupos.json", [g for g in self.groups() if g["nome"] != name])
+
+    def group(self, name: str) -> dict | None:
+        return next((g for g in self.groups() if g["nome"] == name), None)
+
+    # Marcações de texto ----------------------------------------------
+    def highlights(self) -> dict:
+        """{url: {'titulo': ..., 'marcas': [{'texto', 'criado'}]}}"""
+        return self._load("marcacoes.json", {})
+
+    def page_highlights(self, url: str) -> list[str]:
+        return [m["texto"] for m in self.highlights().get(_page_key(url), {}).get("marcas", [])]
+
+    def add_highlight(self, url: str, title: str, text: str) -> bool:
+        text = text.strip()
+        if not text or len(text) > 2000:
+            return False
+        data = self.highlights()
+        page = data.setdefault(_page_key(url), {"titulo": title or url, "marcas": []})
+        page["titulo"] = title or page.get("titulo") or url
+        if any(m["texto"] == text for m in page["marcas"]):
+            return False
+        page["marcas"].append({"texto": text, "criado": time.time()})
+        self._save("marcacoes.json", data)
+        return True
+
+    def remove_highlight(self, url: str, text: str | None = None) -> None:
+        """Apaga uma marcação, ou todas da página se text for None."""
+        data = self.highlights()
+        key = _page_key(url)
+        if key in data:
+            if text is None:
+                del data[key]
+            else:
+                data[key]["marcas"] = [m for m in data[key]["marcas"] if m["texto"] != text]
+                if not data[key]["marcas"]:
+                    del data[key]
+            self._save("marcacoes.json", data)
 
     # Ler depois -------------------------------------------------------
     def add_read_later(self, url: str, title: str = "") -> bool:
@@ -181,3 +333,8 @@ class Store:
         sessions = self._load("sessoes.json", [])
         sessions.append(summary)
         self._save("sessoes.json", sessions)
+
+
+def _page_key(url: str) -> str:
+    """A mesma página com ou sem #âncora conta como uma só."""
+    return url.split("#", 1)[0]

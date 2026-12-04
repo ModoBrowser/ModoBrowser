@@ -393,5 +393,105 @@ class TestTema(unittest.TestCase):
         self.assertIn(PALETTES["noite"]["bg"], html)
 
 
+
+class TestV040(unittest.TestCase):
+    """Grupos, marcações, perfis, janela privada e resumo."""
+
+    def setUp(self):
+        import os
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old = os.environ.get("MODO_HOME")
+        os.environ["MODO_HOME"] = self.tmp.name
+        self.store = Store(pathlib.Path(self.tmp.name))
+
+    def tearDown(self):
+        import os
+        if self.old is None:
+            os.environ.pop("MODO_HOME", None)
+        else:
+            os.environ["MODO_HOME"] = self.old
+        self.tmp.cleanup()
+
+    def test_grupos(self):
+        g = self.store.save_group("  Relatório   de vendas ", [{"url": "https://a.com", "titulo": "A"}, {"url": ""}])
+        self.assertEqual(g["nome"], "Relatório de vendas")
+        self.assertEqual(len(g["abas"]), 1)
+        self.store.save_group("relatório de vendas", [{"url": "https://b.com"}, {"url": "https://c.com"}])
+        self.assertEqual(len(self.store.groups()), 1)  # mesmo nome substitui
+        self.assertEqual(len(self.store.groups()[0]["abas"]), 2)
+        self.store.remove_group("relatório de vendas")
+        self.assertEqual(self.store.groups(), [])
+
+    def test_marcacoes(self):
+        self.assertTrue(self.store.add_highlight("https://a.com/x#topo", "X", " um trecho "))
+        self.assertFalse(self.store.add_highlight("https://a.com/x", "X", "um trecho"))  # repetido, mesma página
+        self.assertFalse(self.store.add_highlight("https://a.com/x", "X", "   "))
+        self.assertEqual(self.store.page_highlights("https://a.com/x#outra"), ["um trecho"])
+        self.store.remove_highlight("https://a.com/x", "um trecho")
+        self.assertEqual(self.store.highlights(), {})
+
+    def test_perfis(self):
+        from modo.config import create_profile, list_profiles, profile_name
+        self.store.config["tema"] = "escuro"
+        self.store.save_config()
+        a = create_profile("Trabalho")
+        self.assertEqual(create_profile("trabalho"), a)  # não duplica
+        b = create_profile("Pessoal & Família")
+        self.assertEqual([p["nome"] for p in list_profiles()], ["Pessoal & Família", "Trabalho"])
+        self.assertEqual(profile_name(a), "Trabalho")
+        self.assertEqual(profile_name(pathlib.Path(self.tmp.name)), "")
+        self.assertEqual(Store(b).config["tema"], "escuro")  # leva as preferências do principal
+        self.assertEqual(Store(b).groups(), [])
+        with self.assertRaises(ValueError):
+            create_profile("   ")
+
+    def test_pasta_privada(self):
+        import shutil
+        from modo.config import private_dir
+        self.store.save_state(versao_vista="x", sessao_ativa={"intencao": "a"})
+        d = private_dir(pathlib.Path(self.tmp.name))
+        try:
+            priv = Store(d)
+            self.assertFalse(priv.config["guardar_historico"])
+            self.assertFalse(priv.config["restaurar_abas"])
+            self.assertIsNone(priv.active_session())
+            self.assertEqual(priv.load_state()["versao_vista"], "x")
+        finally:
+            shutil.rmtree(d)
+
+    def test_resumo_local(self):
+        from modo import resumo as RS
+        texto = ("O foco profundo exige períodos longos sem interrupções. "
+                 "Notificações constantes quebram o foco profundo e cansam a mente. "
+                 "Gatos dormem bastante durante o dia em lugares quentes da casa. "
+                 "Blocos de tempo no calendário protegem o foco profundo das interrupções. "
+                 "Pausas curtas devolvem a energia para mais um período de foco profundo. "
+                 "O tempo estava nublado na terça-feira passada em várias cidades.")
+        r = RS.summarize(texto, 3)
+        self.assertEqual(len(r), 3)
+        self.assertTrue(all("foco" in s for s in r))
+        self.assertEqual(r, sorted(r, key=texto.index))  # mantém a ordem do texto
+        self.assertEqual(RS.summarize("Curto demais.", 3), [])
+
+    def test_resumo_ia(self):
+        from modo import resumo as RS
+        body = json.loads(RS.ai_request_body("T", "x" * 100_000, "claude-haiku-5-5"))
+        self.assertEqual(body["model"], "claude-haiku-5-5")
+        self.assertLess(len(body["messages"][0]["content"]), 61_000)
+        raw = json.dumps({"content": [{"type": "text", "text": "- Primeiro ponto\n\n- Segundo ponto"}]}).encode()
+        self.assertEqual(RS.parse_ai_response(raw), ["Primeiro ponto", "Segundo ponto"])
+
+    def test_paginas_novas(self):
+        from modo.pages import highlights_html
+        html = new_tab_html(None, None, [], groups=[{"nome": "Estudar <inglês>", "abas": [{"url": "u"}]}],
+                            profile="Trabalho")
+        self.assertIn("Estudar &lt;inglês&gt;", html)
+        self.assertIn("grupo?op=abrir&nome=Estudar%20%3Cingl%C3%AAs%3E", html)
+        self.assertIn("Trabalho", html)
+        h = highlights_html("claro", {"https://a.com": {"titulo": "A", "marcas": [{"texto": "<b>x</b>", "criado": 1}]}})
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;", h)
+        self.assertIn("Nenhuma marcação", highlights_html("claro", {}))
+
+
 if __name__ == "__main__":
     unittest.main()

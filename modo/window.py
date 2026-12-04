@@ -15,17 +15,18 @@ from PyQt6.QtWebEngineCore import (QWebEngineDownloadRequest, QWebEnginePage, QW
                                    QWebEngineSettings, QWebEngineUrlRequestInterceptor)
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
-    QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QProgressBar, QSplitter,
+    QApplication, QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QMainWindow, QMessageBox, QProgressBar, QSplitter,
     QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
 from . import __version__
-from .config import Store, default_dir
+from .config import Store, create_profile, default_dir, list_profiles, private_dir, profile_name
+from . import resumo as RS
 from .koala import FECHAR as FECHAR_COALA, FRASES as FRASES_COALA, koala_html
 from . import adblock
 from . import plugins as PL
 from .novidades import notes_for
-from .pages import (INTERNAL, block_html, breathe_html, new_tab_html, news_html, plugins_html, week_html,
+from .pages import (INTERNAL, block_html, breathe_html, highlights_html, new_tab_html, news_html, plugins_html, week_html,
                     welcome_html)
 from .semana import week_stats
 from .calc import evaluate
@@ -110,6 +111,8 @@ class _KoalaPage(QWebEnginePage):
 
 
 _PROFILES: dict[str, QWebEngineProfile] = {}
+_WINDOWS: set = set()  # janelas abertas (perfis e privadas), para o Python não descartá-las
+MARK_COLOR = "rgba(232, 190, 80, .45)"
 
 
 def _profile_for(store: Store) -> QWebEngineProfile:
@@ -214,10 +217,16 @@ class FloatWindow(QWidget):
 # Janela
 # ---------------------------------------------------------------------------
 class MainWindow(QMainWindow):
-    def __init__(self, start_url: str | None = None):
+    def __init__(self, start_url: str | None = None, store_dir=None, private: bool = False):
         super().__init__()
-        self.setWindowTitle("MODO")
-        self.store = Store()
+        self.private = private
+        if private:
+            store_dir = private_dir(store_dir)
+        self.store = Store(store_dir) if store_dir else Store()
+        self.profile_name = "" if private else profile_name(self.store.dir)
+        self.setWindowTitle("MODO · Janela privada" if private else
+                            f"MODO · {self.profile_name}" if self.profile_name else "MODO")
+        _WINDOWS.add(self)
         self.session: FocusSession | None = None
         self.tabs: list[Tab] = []
         self.closed_tabs: list[tuple[str, str]] = []  # para Ctrl+Shift+T
@@ -243,7 +252,11 @@ class MainWindow(QMainWindow):
         self.apply_theme()
 
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.profile = _profile_for(self.store)
+        if private:
+            # Sem nome = "fora do registro": cookies e cache só na memória, somem ao fechar.
+            self.profile = QWebEngineProfile(QApplication.instance())
+        else:
+            self.profile = _profile_for(self.store)
         try:
             self.profile.setNotificationPresenter(self._present_notification)
         except AttributeError:
@@ -252,7 +265,8 @@ class MainWindow(QMainWindow):
         self.profile.setUrlRequestInterceptor(self.ad_interceptor)
         self.profile.downloadRequested.connect(self._on_download)
         # Extensões do Chrome (Qt 6.10 ou mais novo)
-        self.ext_manager = self.profile.extensionManager() if hasattr(self.profile, "extensionManager") else None
+        self.ext_manager = (self.profile.extensionManager()
+                            if hasattr(self.profile, "extensionManager") and not private else None)
         if self.ext_manager is not None:
             self.ext_manager.installFinished.connect(self._on_extension_installed)
             self.ext_manager.uninstallFinished.connect(self._on_extension_changed)
@@ -321,6 +335,9 @@ class MainWindow(QMainWindow):
             screen.set_ink(PALETTES[self.theme]["fg"])
         self.toast = Toast(self.container)
         self.resume_banner = UpdateBanner(self.container, self._resume_session, self._discard_resume)
+        self.group_banner = UpdateBanner(self.container, self._save_offered_group, lambda: self.group_banner.hide())
+        self._offered_group = ""
+        self.last_summary: list[str] = []
         self.koala: QWebEngineView | None = None  # easter egg, criado no primeiro Ctrl+1
         self._koala_count = 0
         self._koala_timer = QTimer(self, singleShot=True, interval=9000, timeout=self.hide_koala)
@@ -366,7 +383,8 @@ class MainWindow(QMainWindow):
                 self._welcome_or_news(first)
         else:
             self._welcome_or_news(None)
-        QTimer.singleShot(800, self._offer_resume)
+        if not private:
+            QTimer.singleShot(800, self._offer_resume)
 
     # ------------------------------------------------------------------
     # Atalhos
@@ -395,6 +413,10 @@ class MainWindow(QMainWindow):
         sc("Ctrl+Shift+D", self.toggle_split)
         sc("Ctrl+Shift+P", self.toggle_float)
         sc("Ctrl+Shift+E", self.show_plugins)
+        sc("Ctrl+Shift+N", lambda: self.open_window(private=True))
+        sc("Ctrl+Shift+G", self.save_tabs_as_group)
+        sc("Ctrl+Shift+H", self.mark_selection)
+        sc("Alt+S", self.summarize_page)
         sc("Esc", self._escape)
         sc("Ctrl+1", self.show_koala)  # easter egg
         sc("Ctrl+F", self.open_find)
@@ -485,6 +507,7 @@ class MainWindow(QMainWindow):
         page.loadFinished.connect(lambda ok: self._remember_history(tab, ok))
         page.loadFinished.connect(lambda ok: self._auto_reader(tab, ok))
         page.loadFinished.connect(lambda ok: self._apply_plugins(tab) if ok else None)
+        page.loadFinished.connect(lambda ok: self._restore_marks(tab) if ok else None)
         page.iconChanged.connect(lambda icon: self._on_icon(tab, icon))
         if hasattr(page, "findTextFinished"):
             page.findTextFinished.connect(lambda r: self._on_find_result(tab, r))
@@ -742,6 +765,8 @@ class MainWindow(QMainWindow):
             ends_at=s.started + s.duration if s else None,
             mac=sys.platform == "darwin",
             recents=self.store.recent_intentions(),
+            groups=self.store.groups(),
+            profile="Janela privada · nada fica salvo" if self.private else self.profile_name,
         )
         page.setHtml(html, QUrl(f"{INTERNAL}/nova-aba"))
 
@@ -812,6 +837,22 @@ class MainWindow(QMainWindow):
             self._show_sidebar()
         elif action == "inicio":
             self.show_new_tab(page)
+        elif action == "grupo":
+            q = QUrlQuery(url)
+            name = q.queryItemValue("nome", QUrl.ComponentFormattingOption.FullyDecoded)
+            if q.queryItemValue("op") == "apagar":
+                self.store.remove_group(name)
+                self.toast.show_message(f"Grupo “{name}” apagado.")
+                self.show_new_tab(page)
+            else:
+                self.open_group(name)
+        elif action == "marcacoes":
+            self.show_highlights(page)
+        elif action == "marcacao":
+            q = QUrlQuery(url)
+            self.store.remove_highlight(q.queryItemValue("url", QUrl.ComponentFormattingOption.FullyDecoded),
+                                        q.queryItemValue("texto", QUrl.ComponentFormattingOption.FullyDecoded))
+            self.show_highlights(page)
         elif action in ("plugin", "exemplo", "extensao", "instalar-loja", "instalar-extensao", "pasta-plugins"):
             self._plugins_action(page, action, QUrlQuery(url))
 
@@ -938,6 +979,7 @@ class MainWindow(QMainWindow):
         self.store.save_active_session(None)
         self._plugin_event("sair_foco")
         summary = self.session.summary()
+        self._offered_group = self.session.intention
         self.session = None
         self.focus_bar.hide()
         self.session_progress.hide()
@@ -958,6 +1000,7 @@ class MainWindow(QMainWindow):
             self.store.log_session(self._pending_summary)
             self._pending_summary = None
         self._plugin_event("reflect")
+        self._offer_group()
         if pause:
             self.start_break()
             return
@@ -1139,6 +1182,187 @@ class MainWindow(QMainWindow):
 
     def toggle_fullscreen(self) -> None:
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
+
+    # ------------------------------------------------------------------
+    # Janelas: perfis e janela privada
+    # ------------------------------------------------------------------
+    def open_window(self, store_dir=None, private: bool = False, url: str | None = None) -> "MainWindow":
+        window = MainWindow(url, store_dir=store_dir, private=private)
+        window.resize(self.size())
+        window.move(self.pos() + QPoint(36, 36))
+        window.show()
+        return window
+
+    def open_profile(self, folder) -> "MainWindow":
+        return self.open_window(store_dir=folder)
+
+    def new_profile(self, name: str | None = None) -> "MainWindow | None":
+        if name is None:
+            name, ok = QInputDialog.getText(self, "Novo perfil", "Nome do perfil (ex.: Trabalho, Pessoal):")
+            if not ok:
+                return None
+        try:
+            folder = create_profile(name)
+        except (OSError, ValueError) as e:
+            self.toast.show_message(str(e))
+            return None
+        return self.open_profile(folder)
+
+    # ------------------------------------------------------------------
+    # Grupos de abas (por intenção)
+    # ------------------------------------------------------------------
+    def _web_tabs(self) -> list[dict]:
+        return [{"url": t.url_text(), "titulo": t.title()} for t in self.tabs
+                if t.url_text().startswith(("http://", "https://"))]
+
+    def save_tabs_as_group(self, name: str | None = None) -> dict | None:
+        tabs = self._web_tabs()
+        if not tabs:
+            self.toast.show_message("Não há páginas abertas para guardar.")
+            return None
+        if name is None:
+            default = self.session.intention if self.session else ""
+            name, ok = QInputDialog.getText(self, "Guardar abas", f"Nome do grupo ({len(tabs)} aba(s)):", text=default)
+            if not ok:
+                return None
+        group = self.store.save_group(name, tabs)
+        self.toast.show_message(f"Grupo “{group['nome']}” guardado com {len(group['abas'])} aba(s).")
+        self._refresh_new_tabs()
+        return group
+
+    def open_group(self, name: str) -> None:
+        group = self.store.group(name)
+        if not group:
+            self.toast.show_message("Esse grupo não existe mais.")
+            return
+        cur = self.current_tab()
+        first = None
+        for item in group["abas"]:
+            tab = self.new_tab(item["url"], switch=False, lazy=True, lazy_title=item.get("titulo", ""))
+            first = first or tab
+        if first is not None:
+            if cur is not None and cur.is_internal() and cur.page.title() == "Nova aba":
+                self.close_tab(cur)
+            self.switch_to(first)
+            self.toast.show_message(f"Grupo “{group['nome']}” aberto. As outras abas carregam quando você for a elas.")
+
+    def _offer_group(self) -> None:
+        name = self._offered_group
+        count = len(self._web_tabs())
+        if name and count >= 2 and not self.private:
+            self.group_banner.ask(f"Guardar as {count} abas como o grupo “{name}”?", "Guardar", "Agora não")
+
+    def _save_offered_group(self) -> None:
+        self.group_banner.hide()
+        if self._offered_group:
+            self.save_tabs_as_group(self._offered_group)
+
+    def _refresh_new_tabs(self) -> None:
+        for t in self.tabs:
+            if t.is_internal() and t.page.title() == "Nova aba":
+                self.show_new_tab(t.page)
+
+    # ------------------------------------------------------------------
+    # Resumo da página
+    # ------------------------------------------------------------------
+    def summarize_page(self) -> None:
+        tab = self.current_tab()
+        if tab is None or tab.is_internal() or tab.page.url().scheme() not in ("http", "https"):
+            self.toast.show_message("Abra uma página para resumir.")
+            return
+        tab.page.runJavaScript(RS.EXTRACT_JS, APP_WORLD, lambda raw: self._on_page_text(tab, raw))
+
+    def _on_page_text(self, tab: Tab, raw) -> None:
+        try:
+            data = json.loads(raw or "{}")
+        except (TypeError, ValueError):
+            data = {}
+        text, title = data.get("text", ""), data.get("title") or tab.title()
+        if len(text.split()) < 60:
+            self.toast.show_message("Esta página tem pouco texto para resumir.")
+            return
+        config = self.store.config
+        if config.get("resumo_ia") and config.get("ia_chave") and not self.private:
+            self._summarize_with_ai(tab, title, text)
+            return
+        items = RS.summarize(text, 5)
+        self._show_summary(tab, title, items,
+                           f"≈ {RS.reading_minutes(text)} min de leitura · feito no seu computador, nada foi enviado.")
+
+    def _summarize_with_ai(self, tab: Tab, title: str, text: str) -> None:
+        req = QNetworkRequest(QUrl(RS.AI_URL))
+        req.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/json")
+        req.setRawHeader(b"x-api-key", str(self.store.config["ia_chave"]).encode())
+        req.setRawHeader(b"anthropic-version", b"2023-06-01")
+        model = str(self.store.config.get("ia_modelo") or "claude-haiku-5-5")
+        reply = self._net.post(req, RS.ai_request_body(title, text, model))
+        self.toast.show_message("Resumindo com IA…")
+
+        def done() -> None:
+            reply.deleteLater()
+            items: list[str] = []
+            if reply.error() == QNetworkReply.NetworkError.NoError:
+                try:
+                    items = RS.parse_ai_response(bytes(reply.readAll()))
+                except (ValueError, KeyError, TypeError):
+                    items = []
+            if items:
+                self._show_summary(tab, title, items, f"Resumo feito pelo Claude ({model}).")
+            else:
+                self._show_summary(tab, title, RS.summarize(text, 5),
+                                   "A IA não respondeu; este resumo foi feito no seu computador.")
+        reply.finished.connect(done)
+
+    def _show_summary(self, tab: Tab, title: str, items: list[str], note: str) -> None:
+        self.last_summary = items
+        c = PALETTES[self.theme]
+        colors = {"bg": c["surface"], "fg": c["fg"], "line": c["line2"], "muted": c["muted"], "accent": c["accent"]}
+        try:
+            tab.page.runJavaScript(RS.panel_js(title, items, note, colors), APP_WORLD)
+        except RuntimeError:  # a aba foi fechada enquanto o resumo era feito
+            pass
+
+    # ------------------------------------------------------------------
+    # Marcações de texto
+    # ------------------------------------------------------------------
+    def mark_selection(self) -> None:
+        tab = self.current_tab()
+        if tab is None or tab.is_internal() or tab.page.url().scheme() not in ("http", "https"):
+            self.toast.show_message("Abra uma página e selecione um trecho para marcar.")
+            return
+        if tab.page.url().path().lower().endswith(".pdf"):
+            self.toast.show_message("Em PDFs as marcações ainda não funcionam.")
+            return
+        tab.page.runJavaScript(RS.mark_selection_js(MARK_COLOR), APP_WORLD, lambda text: self._on_marked(tab, text))
+
+    def _on_marked(self, tab: Tab, text) -> None:
+        if not text:
+            self.toast.show_message("Selecione um trecho da página e aperte Ctrl+Shift+H.")
+            return
+        if self.private:
+            self.toast.show_message("Trecho marcado (na janela privada, não fica salvo).")
+            return
+        self.store.add_highlight(tab.page.url().toString(), tab.page.title(), str(text))
+        self.toast.show_message("Trecho marcado. Veja todos em “Marcações”.")
+
+    def _restore_marks(self, tab: Tab) -> None:
+        if tab.is_internal() or tab.page.url().scheme() not in ("http", "https"):
+            return
+        texts = self.store.page_highlights(tab.page.url().toString())
+        if texts:
+            tab.page.runJavaScript(RS.restore_marks_js(texts, MARK_COLOR), APP_WORLD)
+
+    def show_highlights(self, page: QWebEnginePage | None = None) -> None:
+        html = highlights_html(self.theme, self.store.highlights())
+        if page is None:
+            cur = self.current_tab()
+            if cur is not None and cur.is_internal():
+                page = cur.page
+            else:
+                tab = self.new_tab(home=False)
+                page = tab.page if tab else (cur.page if cur else None)
+        if page is not None:
+            page.setHtml(html, QUrl(f"{INTERNAL}/marcacoes"))
 
     # ------------------------------------------------------------------
     # Plugins do MODO
@@ -1367,6 +1591,24 @@ class MainWindow(QMainWindow):
             return PL.manifest_summary(Path(info.path()))["versao"]
         except (OSError, ValueError, KeyError):
             return ""
+
+    def toggle_ai_summary(self) -> None:
+        config = self.store.config
+        if config.get("resumo_ia"):
+            config["resumo_ia"] = False
+            self.store.save_config()
+            self.toast.show_message("Resumo com IA desligado. O resumo volta a ser feito no seu computador.")
+            return
+        if not config.get("ia_chave"):
+            key, ok = QInputDialog.getText(self, "Resumo com IA",
+                                           "Cole sua chave da API da Anthropic (console.anthropic.com).\n"
+                                           "O texto das páginas que você resumir será enviado ao Claude.")
+            if not ok or not key.strip():
+                return
+            config["ia_chave"] = key.strip()
+        config["resumo_ia"] = True
+        self.store.save_config()
+        self.toast.show_message("Resumo com IA ligado (Alt+S).")
 
     def _plugins_action(self, page: QWebEnginePage, action: str, query: QUrlQuery) -> None:
         op = query.queryItemValue("op")
@@ -1852,9 +2094,26 @@ class MainWindow(QMainWindow):
              else "Procurar atualizações", f"versão {__version__}",
              self._start_update if self._pending_update else lambda: self.updater.check(force=True)),
             ("Plugins e extensões", "Ctrl+Shift+E", self.show_plugins),
+            ("Resumir a página", "Alt+S", self.summarize_page),
+            ("Marcar o texto selecionado", "Ctrl+Shift+H", self.mark_selection),
+            ("Marcações", "trechos que você marcou", self.show_highlights),
+            ("Guardar as abas como grupo", "Ctrl+Shift+G", self.save_tabs_as_group),
+            ("Nova janela privada", "Ctrl+Shift+N", lambda: self.open_window(private=True)),
+            ("Novo perfil", "trabalho, pessoal…", self.new_profile),
+            (("Desligar" if self.store.config.get("resumo_ia") else "Ligar") + " resumo com IA",
+             "envia o texto da página ao Claude", self.toggle_ai_summary),
             ("Abrir configurações", "", lambda: QDesktopServices.openUrl(
                 QUrl.fromLocalFile(str(self.store.config_path)))),
         ]
+        for g in self.store.groups():
+            commands.append((f"Abrir grupo: {g['nome']}", f"{len(g.get('abas', []))} aba(s)",
+                             lambda n=g["nome"]: self.open_group(n)))
+        if self.profile_name or self.private:
+            commands.append(("Abrir perfil: Principal", "nova janela", lambda: self.open_window()))
+        for prof in list_profiles():
+            if prof["nome"] != self.profile_name:
+                commands.append((f"Abrir perfil: {prof['nome']}", "nova janela",
+                                 lambda f=prof["pasta"]: self.open_profile(f)))
         for plugin in self.active_plugins():
             for c in plugin.comandos:
                 commands.append((c["nome"], plugin.nome, lambda c=c: self._run_plugin_command(c)))
@@ -1915,3 +2174,6 @@ class MainWindow(QMainWindow):
         elif self._pending_summary is not None:
             self.store.log_session(self._pending_summary)
         super().closeEvent(event)
+        _WINDOWS.discard(self)
+        if self.private:
+            shutil.rmtree(self.store.dir, ignore_errors=True)

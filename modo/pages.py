@@ -112,6 +112,7 @@ ATALHOS = {
         ("Recarregar", [["Ctrl", "R"]], None),
         ("Reabrir aba fechada", [["Ctrl", "Shift", "T"]], None),
         ("Tela cheia", [["F11"]], [["Meta", "Ctrl", "F"]]),
+        ("Janela privada", [["Ctrl", "Shift", "N"]], None),
     ],
     "Página": [
         ("Buscar na página", [["Ctrl", "F"]], None),
@@ -120,12 +121,15 @@ ATALHOS = {
         ("Salvar em PDF", [["Ctrl", "P"]], None),
         ("Dividir a tela", [["Ctrl", "Shift", "D"]], None),
         ("Janela flutuante", [["Ctrl", "Shift", "P"]], None),
+        ("Resumir a página", [["Alt", "S"]], None),
+        ("Marcar o texto selecionado", [["Ctrl", "Shift", "H"]], None),
         ("Plugins e extensões", [["Ctrl", "Shift", "E"]], None),
     ],
     "Focar": [
         ("Modo foco: entrar e sair", [["Ctrl", "Shift", "F"]], None),
         ("Guardar para ler depois", [["Ctrl", "D"]], None),
         ("Modo leitura", [["Alt", "R"]], None),
+        ("Guardar as abas como grupo", [["Ctrl", "Shift", "G"]], None),
         ("Sua semana", [["Ctrl", "Shift", "S"]], None),
         ("Fechar painéis abertos", [["Esc"]], None),
     ],
@@ -176,9 +180,26 @@ def _recent_html(recents: list[dict]) -> str:
     return f'<div class="label" style="text-align:center;margin-top:18px">Retomar uma intenção</div><div class="recent">{chips}</div>'
 
 
+def _groups_html(groups: list[dict]) -> str:
+    if not groups:
+        return ""
+    rows = "".join(
+        f'<div class="grow"><a href="{INTERNAL}/acao/grupo?op=abrir&nome={quote(g["nome"], safe="")}">'
+        f'{escape(g["nome"])}<small>{len(g.get("abas", []))} aba(s)</small></a>'
+        f'<a class="x" title="Apagar o grupo" href="{INTERNAL}/acao/grupo?op=apagar&nome={quote(g["nome"], safe="")}">×</a></div>'
+        for g in groups[:8])
+    return f"""<style>
+.groups .grow {{ display:flex; align-items:center; }}
+.groups .grow a:first-child {{ flex:1; display:flex; justify-content:space-between; gap:12px; }}
+.groups small {{ color:var(--muted); }}
+.groups a.x {{ padding:8px 14px; color:var(--muted); }}
+</style><div class="label">Grupos de abas</div><div class="list groups">{rows}</div>"""
+
+
 def new_tab_html(intention: str | None, remaining: str | None, read_later: list[dict],
                  now: datetime | None = None, theme: str = "claro", ends_at: float | None = None,
-                 mac: bool = False, recents: list[dict] | None = None) -> str:
+                 mac: bool = False, recents: list[dict] | None = None, groups: list[dict] | None = None,
+                 profile: str = "") -> str:
     now = now or datetime.now()
     if intention:
         top = (f'<div class="pill">{escape(intention)} · <span class="restante-frase">faltam '
@@ -197,18 +218,20 @@ def new_tab_html(intention: str | None, remaining: str | None, read_later: list[
             for i in reversed(read_later[-6:])
         )
         items = f'<div class="label">Para ler depois</div><div class="list">{links}</div>'
+    items += _groups_html(groups or [])
+    profile_pill = f'<div class="pill">{escape(profile)}</div>' if profile and not intention else ""
 
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <title>Nova aba</title><style>{_vars(theme)}{_CSS}</style></head><body><main class="home">
 {_mark(theme)}
 <div class="brand"><b>MODO</b>{escape(TAGLINE)}</div>
-{top}
+{top}{profile_pill}
 <h1>{_greeting(now.hour)}.</h1>
 <p>{now.strftime('%H:%M')} · Aperte {_keys(["Ctrl", "K"], mac)} para abrir um site ou um comando.</p>
 {action}
 {items}
 {commands_html(mac)}
-<div class="links"><a href="{INTERNAL}/acao/semana">Sua semana</a>·<a href="{INTERNAL}/acao/downloads">Downloads</a></div>
+<div class="links"><a href="{INTERNAL}/acao/semana">Sua semana</a>·<a href="{INTERNAL}/acao/marcacoes">Marcações</a>·<a href="{INTERNAL}/acao/downloads">Downloads</a></div>
 </main>{_countdown(ends_at, "sessão concluída")}</body></html>"""
 
 
@@ -421,5 +444,40 @@ h2 {{ font: 400 22px/1.3 Georgia, serif; margin:34px 0 6px; }}
 {sample_block}
 <h2>Extensões do Chrome</h2>
 {ext_block}
+<div class="principle">{escape(PRINCIPIO)}</div>
+</main></body></html>"""
+
+
+def highlights_html(theme: str, pages: dict) -> str:
+    """Tela 'Marcações': os trechos marcados, agrupados por página."""
+    a = f"{INTERNAL}/acao"
+    ordered = sorted(pages.items(), key=lambda kv: max((m.get("criado", 0) for m in kv[1].get("marcas", [])), default=0),
+                     reverse=True)
+    blocks = []
+    for url, page in ordered:
+        marks = "".join(
+            f'<li><span>{escape(m["texto"])}</span><a class="x" title="Apagar" '
+            f'href="{a}/marcacao?op=apagar&url={quote(url, safe="")}&texto={quote(m["texto"], safe="")}">×</a></li>'
+            for m in page.get("marcas", []))
+        blocks.append(f'<section><a class="page" href="{escape(url)}">{escape(page.get("titulo") or url)}</a>'
+                      f'<div class="host">{escape(url)}</div><ul>{marks}</ul></section>')
+    body = "".join(blocks) or ("<p>Nenhuma marcação ainda. Selecione um trecho numa página e aperte "
+                               "<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd>.</p>")
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Marcações</title><style>{_vars(theme)}{_CSS}
+body {{ align-items:flex-start; }}
+main.home {{ text-align:left; }}
+section {{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px; margin:12px 0; }}
+a.page {{ font-weight:600; text-decoration:none; }}
+.host {{ font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }}
+ul {{ list-style:none; padding:0; margin:10px 0 0; }}
+li {{ display:flex; gap:10px; align-items:flex-start; padding:6px 0; border-top:1px solid var(--line); }}
+li span {{ flex:1; font:16px/1.5 Georgia, serif; background:linear-gradient(transparent 55%, rgba(232,190,80,.38) 0); }}
+a.x {{ color:var(--muted); text-decoration:none; padding:0 4px; }}
+</style></head><body><main class="home">
+<div class="eyebrow">Marcações</div>
+<h1>O que valeu guardar.</h1>
+<p>Trechos que você marcou com <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd>. Eles voltam marcados quando você reabre a página.</p>
+{body}
 <div class="principle">{escape(PRINCIPIO)}</div>
 </main></body></html>"""
