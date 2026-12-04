@@ -23,6 +23,7 @@ DEFAULTS = {
     "animacoes": True,
     "gestos_touchpad": True,         # deslizar dois dedos para os lados: voltar e avançar
     "leitura_automatica": True,      # durante uma sessão, artigos abrem no modo leitura
+    "plugins_ativos": [],            # plugins do MODO ligados (pastas em ~/.modo/plugins)
     "atalhos_busca": {
         "w": "https://pt.wikipedia.org/w/index.php?search=",
         "yt": "https://www.youtube.com/results?search_query=",

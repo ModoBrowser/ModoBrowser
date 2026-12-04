@@ -1,0 +1,9 @@
+{
+  "nome": "Lembrete de água",
+  "descricao": "Lembra de deixar água por perto ao entrar no foco e de beber um copo ao terminar.",
+  "versao": "1.0",
+  "eventos": {
+    "entrar_foco": {"mensagem": "Deixe um copo de água por perto."},
+    "reflect": {"mensagem": "Hora de beber um copo de água."}
+  }
+}

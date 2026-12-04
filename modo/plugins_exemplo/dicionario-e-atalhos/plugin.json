@@ -1,0 +1,10 @@
+{
+  "nome": "Dicionário e atalhos",
+  "descricao": "Comandos extras na barra de comandos: dicionário, sinônimos e voltar ao topo da página.",
+  "versao": "1.0",
+  "comandos": [
+    {"nome": "Dicionário (Dicio)", "abrir": "https://www.dicio.com.br/"},
+    {"nome": "Sinônimos", "abrir": "https://www.sinonimos.com.br/"},
+    {"nome": "Ir ao topo da página", "js": "window.scrollTo({ top: 0, behavior: 'smooth' })"}
+  ]
+}

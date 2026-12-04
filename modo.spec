@@ -14,7 +14,7 @@ else:
 
 a = Analysis(
     ["main.py"],
-    datas=[("modo/assets", "modo/assets")],
+    datas=[("modo/assets", "modo/assets"), ("modo/plugins_exemplo", "modo/plugins_exemplo")],
     excludes=["tkinter"],
 )
 pyz = PYZ(a.pure)

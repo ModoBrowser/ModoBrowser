@@ -1,0 +1,8 @@
+{
+  "nome": "Tempo de leitura",
+  "descricao": "Em artigos longos, mostra por alguns segundos quanto tempo a leitura deve levar.",
+  "versao": "1.0",
+  "sites": ["*"],
+  "quando": "sempre",
+  "script": "script.js"
+}

@@ -1,7 +1,9 @@
 """Janela principal do MODO."""
 
 import json
+import shutil
 import sys
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -9,7 +11,7 @@ from pathlib import Path
 from PyQt6.QtCore import QEvent, QPoint, QRectF, QStandardPaths, QTimer, QUrl, QUrlQuery, Qt
 from PyQt6.QtGui import QCursor, QDesktopServices, QGuiApplication, QKeySequence, QPainterPath, QRegion, QShortcut
 from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
-from PyQt6.QtWebEngineCore import (QWebEngineDownloadRequest, QWebEnginePage, QWebEngineProfile,
+from PyQt6.QtWebEngineCore import (QWebEngineDownloadRequest, QWebEnginePage, QWebEngineProfile, QWebEngineScript,
                                    QWebEngineSettings, QWebEngineUrlRequestInterceptor)
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
@@ -21,8 +23,9 @@ from . import __version__
 from .config import Store, default_dir
 from .koala import FECHAR as FECHAR_COALA, FRASES as FRASES_COALA, koala_html
 from . import adblock
+from . import plugins as PL
 from .novidades import notes_for
-from .pages import (INTERNAL, block_html, breathe_html, new_tab_html, news_html, week_html,
+from .pages import (INTERNAL, block_html, breathe_html, new_tab_html, news_html, plugins_html, week_html,
                     welcome_html)
 from .semana import week_stats
 from .calc import evaluate
@@ -35,6 +38,10 @@ from .widgets import (ANIMATE, CommandPalette, EnterScreen, FindBar, ReflectScre
                       filter_entries, slide_in)
 
 INTERNAL_HOST = "modo.local"
+
+EXAMPLES_DIR = Path(__file__).resolve().parent / "plugins_exemplo"
+APP_WORLD = QWebEngineScript.ScriptWorldId.ApplicationWorld  # o "mundo" isolado dos plugins
+
 
 PERMISSION_NAMES = {
     "Geolocation": "sua localização",
@@ -226,6 +233,9 @@ class MainWindow(QMainWindow):
         self._preload_timer.timeout.connect(self._do_preload)
         self._preload_wanted = ""
         self._suggestions: dict[str, list[str]] = {}
+        self.plugins_dir = self.store.dir / "plugins"
+        self.plugins: list[PL.Plugin] = PL.load_plugins(self.plugins_dir)
+        self._popups: list[QWebEngineView] = []
         self.downloads: list[dict] = []
         self.sidebar_pinned = False
         self.theme = ""
@@ -241,6 +251,11 @@ class MainWindow(QMainWindow):
         self.ad_interceptor = AdInterceptor(self)
         self.profile.setUrlRequestInterceptor(self.ad_interceptor)
         self.profile.downloadRequested.connect(self._on_download)
+        # Extensões do Chrome (Qt 6.10 ou mais novo)
+        self.ext_manager = self.profile.extensionManager() if hasattr(self.profile, "extensionManager") else None
+        if self.ext_manager is not None:
+            self.ext_manager.installFinished.connect(self._on_extension_installed)
+            self.ext_manager.uninstallFinished.connect(self._on_extension_changed)
         settings = self.profile.settings()
         for attr in ("ScrollAnimatorEnabled", "DnsPrefetchEnabled"):
             if hasattr(QWebEngineSettings.WebAttribute, attr):
@@ -379,6 +394,7 @@ class MainWindow(QMainWindow):
         sc("Ctrl+PgUp", lambda: self._cycle_tab(-1))
         sc("Ctrl+Shift+D", self.toggle_split)
         sc("Ctrl+Shift+P", self.toggle_float)
+        sc("Ctrl+Shift+E", self.show_plugins)
         sc("Esc", self._escape)
         sc("Ctrl+1", self.show_koala)  # easter egg
         sc("Ctrl+F", self.open_find)
@@ -468,6 +484,7 @@ class MainWindow(QMainWindow):
         page.loadFinished.connect(lambda _: self._on_progress(tab, 100))
         page.loadFinished.connect(lambda ok: self._remember_history(tab, ok))
         page.loadFinished.connect(lambda ok: self._auto_reader(tab, ok))
+        page.loadFinished.connect(lambda ok: self._apply_plugins(tab) if ok else None)
         page.iconChanged.connect(lambda icon: self._on_icon(tab, icon))
         if hasattr(page, "findTextFinished"):
             page.findTextFinished.connect(lambda r: self._on_find_result(tab, r))
@@ -795,6 +812,8 @@ class MainWindow(QMainWindow):
             self._show_sidebar()
         elif action == "inicio":
             self.show_new_tab(page)
+        elif action in ("plugin", "exemplo", "extensao", "instalar-loja", "instalar-extensao", "pasta-plugins"):
+            self._plugins_action(page, action, QUrlQuery(url))
 
     def _go_back_to_focus(self, page: ModoPage) -> None:
         last = page.last_good_url
@@ -828,6 +847,10 @@ class MainWindow(QMainWindow):
         self.store.remember_intention(intention, minutes, list(only_sites or []))
         self.session = FocusSession(intention, minutes, only_sites=list(only_sites or []))
         self._save_active_session()
+        self._plugin_event("entrar_foco")
+        for t in self.tabs:
+            if t.place != "float" and not t.pending_url:
+                self._apply_plugins(t)
         self.focus_bar.show()
         self.session_progress.show()
         self._update_focus_bar()
@@ -913,6 +936,7 @@ class MainWindow(QMainWindow):
         if not self.session:
             return
         self.store.save_active_session(None)
+        self._plugin_event("sair_foco")
         summary = self.session.summary()
         self.session = None
         self.focus_bar.hide()
@@ -933,6 +957,7 @@ class MainWindow(QMainWindow):
             self._pending_summary["avaliacao"] = answer
             self.store.log_session(self._pending_summary)
             self._pending_summary = None
+        self._plugin_event("reflect")
         if pause:
             self.start_break()
             return
@@ -1114,6 +1139,261 @@ class MainWindow(QMainWindow):
 
     def toggle_fullscreen(self) -> None:
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
+
+    # ------------------------------------------------------------------
+    # Plugins do MODO
+    # ------------------------------------------------------------------
+    def _active_plugin_ids(self) -> list[str]:
+        return list(self.store.config.get("plugins_ativos", []))
+
+    def active_plugins(self) -> list[PL.Plugin]:
+        ids = set(self._active_plugin_ids())
+        return [p for p in self.plugins if p.id in ids]
+
+    def reload_plugins(self) -> None:
+        self.plugins = PL.load_plugins(self.plugins_dir)
+
+    def _apply_plugins(self, tab: Tab) -> None:
+        if tab.is_internal() or tab.page.url().scheme() not in ("http", "https"):
+            return
+        host = host_of(tab.page.url().toString())
+        for plugin in self.active_plugins():
+            if plugin.runs_on(host, self.session is not None):
+                tab.page.runJavaScript(plugin.page_js(), APP_WORLD)
+
+    def _plugin_event(self, name: str) -> None:
+        messages = []
+        for plugin in self.active_plugins():
+            action = plugin.eventos.get(name)
+            if not action:
+                continue
+            if action.get("mensagem"):
+                messages.append(str(action["mensagem"]))
+            if isinstance(action.get("abrir"), str):
+                self.new_tab(action["abrir"], switch=False)
+        if messages:
+            self.toast.show_message("  ·  ".join(messages), 5000)
+
+    def _run_plugin_command(self, command: dict) -> None:
+        if isinstance(command.get("abrir"), str):
+            self.open_text(command["abrir"])
+        elif isinstance(command.get("js"), str):
+            tab = self.current_tab()
+            if tab is not None and not tab.is_internal():
+                tab.page.runJavaScript(command["js"], APP_WORLD)
+
+    def set_plugin_active(self, plugin_id: str, active: bool) -> None:
+        ids = [i for i in self._active_plugin_ids() if i != plugin_id]
+        if active:
+            ids.append(plugin_id)
+        self.store.config["plugins_ativos"] = ids
+        self.store.save_config()
+        if active:
+            for t in self.tabs:
+                if t.place != "float" and not t.pending_url:
+                    self._apply_plugins(t)
+
+    def install_example(self, example_id: str) -> bool:
+        source = (EXAMPLES_DIR / example_id).resolve()
+        if EXAMPLES_DIR.resolve() not in source.parents or not (source / "plugin.json").is_file():
+            return False
+        self.plugins_dir.mkdir(parents=True, exist_ok=True)
+        target = self.plugins_dir / example_id
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(source, target)
+        self.reload_plugins()
+        self.set_plugin_active(example_id, True)
+        return True
+
+    def remove_plugin(self, plugin_id: str) -> None:
+        target = (self.plugins_dir / plugin_id).resolve()
+        if self.plugins_dir.resolve() in target.parents and target.is_dir():
+            shutil.rmtree(target)
+        self.set_plugin_active(plugin_id, False)
+        self.reload_plugins()
+
+    # ------------------------------------------------------------------
+    # Extensões do Chrome
+    # ------------------------------------------------------------------
+    def installed_extensions(self) -> list:
+        if self.ext_manager is None:
+            return []
+        return [e for e in self.ext_manager.extensions() if e.isInstalled()]
+
+    def _find_extension(self, ext_id: str):
+        return next((e for e in self.installed_extensions() if e.id() == ext_id), None)
+
+    def _confirm_extension(self, summary: dict) -> bool:
+        perms = PL.describe_permissions(summary)
+        text = f"Instalar “{summary['nome']}” {summary['versao']}?"
+        if perms:
+            text += "\n\nEla poderá:\n• " + "\n• ".join(perms)
+        answer = QMessageBox.question(self, "Instalar extensão", text)
+        return answer == QMessageBox.StandardButton.Yes
+
+    def install_extension_file(self, path: str, confirm: bool = True) -> bool:
+        """Instala de uma pasta, .zip ou .crx. Retorna False se a pessoa cancelar ou houver erro."""
+        if self.ext_manager is None:
+            self.toast.show_message("Extensões precisam de uma versão mais nova do motor do MODO.")
+            return False
+        source = Path(path)
+        try:
+            summary = PL.manifest_summary(source)
+        except (OSError, ValueError) as e:
+            self.toast.show_message(f"Não consegui ler a extensão: {e}")
+            return False
+        if summary["manifesto"] != 3:
+            self.toast.show_message("Só extensões Manifest V3 funcionam no MODO.")
+            return False
+        if confirm and not self._confirm_extension(summary):
+            return False
+        if source.is_file() and source.suffix.lower() == ".crx":
+            data = PL.crx_to_zip(source.read_bytes())
+            zipped = Path(tempfile.mkdtemp(prefix="modo-ext-")) / (source.stem + ".zip")
+            zipped.write_bytes(data)
+            source = zipped
+        self.toast.show_message(f"Instalando {summary['nome']}…")
+        self.ext_manager.installExtension(str(source))
+        return True
+
+    def install_from_webstore(self, text: str, confirm: bool = True) -> None:
+        ext_id = PL.webstore_id(text)
+        if ext_id is None:
+            self.toast.show_message("Cole o link da extensão na Chrome Web Store.")
+            return
+        req = QNetworkRequest(QUrl(PL.crx_download_url(ext_id)))
+        req.setAttribute(QNetworkRequest.Attribute.RedirectPolicyAttribute,
+                         QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy)
+        reply = self._net.get(req)
+        self.toast.show_message("Baixando a extensão da Chrome Web Store…")
+        reply.finished.connect(lambda: self._on_crx_downloaded(reply, ext_id, confirm))
+
+    def _on_crx_downloaded(self, reply, ext_id: str, confirm: bool) -> None:
+        reply.deleteLater()
+        if reply.error() != QNetworkReply.NetworkError.NoError:
+            self.toast.show_message("Não consegui baixar a extensão. Confira o link e a internet.")
+            return
+        target = Path(tempfile.mkdtemp(prefix="modo-ext-")) / f"{ext_id}.crx"
+        target.write_bytes(bytes(reply.readAll()))
+        self.install_extension_file(str(target), confirm)
+
+    def _on_extension_installed(self, info) -> None:
+        if info.error():
+            self.toast.show_message(f"A extensão não foi instalada: {info.error()}", 6000)
+        else:
+            self.ext_manager.setExtensionEnabled(info, True)
+            self.toast.show_message(f"{info.name()} instalada e ativa.")
+        self._on_extension_changed()
+
+    def _on_extension_changed(self, *_args) -> None:
+        tab = self.current_tab()
+        if tab is not None and tab.page.title() == "Plugins e extensões":
+            QTimer.singleShot(150, lambda: self.show_plugins(tab.page))
+
+    def set_extension_enabled(self, ext_id: str, enabled: bool) -> None:
+        info = self._find_extension(ext_id)
+        if info is not None:
+            self.ext_manager.setExtensionEnabled(info, enabled)
+
+    def remove_extension(self, ext_id: str) -> None:
+        info = self._find_extension(ext_id)
+        if info is not None:
+            self.ext_manager.uninstallExtension(info)
+
+    def open_extension_popup(self, ext_id: str) -> None:
+        info = self._find_extension(ext_id)
+        if info is None or not info.actionPopupUrl().isValid() or info.actionPopupUrl().isEmpty():
+            self.toast.show_message("Esta extensão não tem janela própria.")
+            return
+        view = QWebEngineView()
+        view.setPage(QWebEnginePage(self.profile, view))
+        view.setWindowFlags(Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint)
+        view.setWindowTitle(info.name())
+        view.resize(380, 540)
+        view.setUrl(info.actionPopupUrl())
+        geo = self.geometry()
+        view.move(geo.right() - 400, geo.top() + 40)
+        view.show()
+        self._popups = [v for v in self._popups if v.isVisible()] + [view]
+
+    # ------------------------------------------------------------------
+    # Tela "Plugins e extensões"
+    # ------------------------------------------------------------------
+    def show_plugins(self, page: QWebEnginePage | None = None) -> None:
+        self.reload_plugins()
+        active = set(self._active_plugin_ids())
+
+        def where(p: PL.Plugin) -> str:
+            sites = "todos os sites" if "*" in p.sites else ", ".join(p.sites[:3])
+            when = {"em_sessao": "durante o foco", "fora_de_sessao": "fora do foco"}.get(p.quando, "")
+            extras = [x for x in (sites if (p.estilo or p.script) else "", when if (p.estilo or p.script) else "",
+                                  f"{len(p.comandos)} comando(s)" if p.comandos else "",
+                                  "eventos da sessão" if p.eventos else "") if x]
+            return " · ".join(extras)
+
+        installed_ids = {p.id for p in self.plugins}
+        plugins = [{"id": p.id, "nome": p.nome, "descricao": p.descricao, "ativo": p.id in active, "onde": where(p)}
+                   for p in self.plugins]
+        examples = [{"id": p.id, "nome": p.nome, "descricao": p.descricao, "onde": where(p)}
+                    for p in PL.load_plugins(EXAMPLES_DIR) if p.id not in installed_ids]
+        extensions = [{"id": e.id(), "nome": e.name(), "descricao": e.description(), "erro": e.error(),
+                       "versao": self._extension_version(e),
+                       "ativa": e.isEnabled(),
+                       "popup": bool(e.actionPopupUrl().isValid() and not e.actionPopupUrl().isEmpty())}
+                      for e in self.installed_extensions()]
+        html = plugins_html(self.theme, extensions, plugins, examples, self.ext_manager is not None)
+        if page is None:
+            cur = self.current_tab()
+            if cur is not None and cur.is_internal():
+                page = cur.page
+            else:
+                tab = self.new_tab(home=False)
+                page = tab.page if tab else (cur.page if cur else None)
+        if page is not None:
+            page.setHtml(html, QUrl(f"{INTERNAL}/plugins"))
+
+    @staticmethod
+    def _extension_version(info) -> str:
+        try:
+            return PL.manifest_summary(Path(info.path()))["versao"]
+        except (OSError, ValueError, KeyError):
+            return ""
+
+    def _plugins_action(self, page: QWebEnginePage, action: str, query: QUrlQuery) -> None:
+        op = query.queryItemValue("op")
+        item = query.queryItemValue("id")
+        if action == "plugin" and item:
+            if op == "remover":
+                self.remove_plugin(item)
+            else:
+                self.set_plugin_active(item, op == "ativar")
+        elif action == "exemplo" and item:
+            if self.install_example(item):
+                self.toast.show_message("Plugin instalado e ativo.")
+        elif action == "extensao" and item:
+            if op == "abrir":
+                self.open_extension_popup(item)
+                return
+            if op == "remover":
+                self.remove_extension(item)
+            else:
+                self.set_extension_enabled(item, op == "ativar")
+        elif action == "instalar-loja":
+            text = query.queryItemValue("url", QUrl.ComponentFormattingOption.FullyDecoded)
+            self.install_from_webstore(text)
+        elif action == "instalar-extensao":
+            if query.queryItemValue("tipo") == "pasta":
+                path = QFileDialog.getExistingDirectory(self, "Pasta da extensão")
+            else:
+                path, _ = QFileDialog.getOpenFileName(self, "Extensão", str(Path.home()), "Extensões (*.zip *.crx)")
+            if path:
+                self.install_extension_file(path)
+        elif action == "pasta-plugins":
+            self.plugins_dir.mkdir(parents=True, exist_ok=True)
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.plugins_dir)))
+            return
+        QTimer.singleShot(120, lambda: self.show_plugins(page))
 
     # ------------------------------------------------------------------
     # Sugestões de busca (desligadas por padrão: enviam o que você digita ao buscador)
@@ -1563,9 +1843,16 @@ class MainWindow(QMainWindow):
             (f"Atualizar o MODO para {self._pending_update[0]}" if self._pending_update
              else "Procurar atualizações", f"versão {__version__}",
              self._start_update if self._pending_update else lambda: self.updater.check(force=True)),
+            ("Plugins e extensões", "Ctrl+Shift+E", self.show_plugins),
             ("Abrir configurações", "", lambda: QDesktopServices.openUrl(
                 QUrl.fromLocalFile(str(self.store.config_path)))),
         ]
+        for plugin in self.active_plugins():
+            for c in plugin.comandos:
+                commands.append((c["nome"], plugin.nome, lambda c=c: self._run_plugin_command(c)))
+        for e in self.installed_extensions():
+            if e.isEnabled() and e.actionPopupUrl().isValid() and not e.actionPopupUrl().isEmpty():
+                commands.append((f"Extensão: {e.name()}", "abrir", lambda i=e.id(): self.open_extension_popup(i)))
         tabs = [(f"Ir para: {tab.title()}", "aba", lambda tab=tab: self.switch_to(tab)) for tab in self.tabs]
         later = [(f"Ler depois: {i.get('titulo') or i['url']}", "",
                   lambda u=i["url"]: self.open_read_later(u)) for i in reversed(self.store.read_later)]
@@ -1602,6 +1889,15 @@ class MainWindow(QMainWindow):
         except TypeError:
             pass
         self.profile.setUrlRequestInterceptor(None)
+        if self.ext_manager is not None:
+            for signal, slot in ((self.ext_manager.installFinished, self._on_extension_installed),
+                                 (self.ext_manager.uninstallFinished, self._on_extension_changed)):
+                try:
+                    signal.disconnect(slot)
+                except TypeError:
+                    pass
+        for view in self._popups:
+            view.close()
         for window in list(self.floats.values()):
             window.tab = None
             window.close()

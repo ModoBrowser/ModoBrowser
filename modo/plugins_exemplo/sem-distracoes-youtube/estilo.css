@@ -1,0 +1,5 @@
+/* Comentários, recomendações ao lado, Shorts e o feed da página inicial */
+#comments, ytd-comments, #related, #secondary #related,
+ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts], ytd-shorts,
+ytd-browse[page-subtype="home"] #contents, #chips-wrapper,
+.ytp-endscreen-content, .ytp-ce-element { display: none !important; }

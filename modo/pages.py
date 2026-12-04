@@ -348,3 +348,77 @@ def news_html(version: str, notes: list[tuple[str, str]], theme: str = "claro") 
 <div class="cmds" style="column-count:1"><div>{items}</div></div>
 <a class="btn primary" style="margin-top:26px" href="{INTERNAL}/acao/inicio">Continuar</a>
 </main></body></html>"""
+
+
+def _plugin_card(title: str, meta: str, desc: str, actions: list[tuple[str, str, str]], off: bool = False) -> str:
+    buttons = "".join(f'<a class="mini {cls}" href="{escape(href)}">{escape(label)}</a>' for label, href, cls in actions)
+    return (f'<div class="card{" off" if off else ""}"><div class="head"><b>{escape(title)}</b>'
+            f'<span>{escape(meta)}</span></div><p>{escape(desc)}</p><div class="acts">{buttons}</div></div>')
+
+
+def plugins_html(theme: str, extensions: list[dict], plugins: list[dict], examples: list[dict],
+                 ext_supported: bool) -> str:
+    """Tela 'Plugins e extensões'. Cada ação é um link https://modo.local/acao/..."""
+    a = f"{INTERNAL}/acao"
+    if not ext_supported:
+        ext_block = "<p>As extensões do Chrome precisam de uma versão mais nova do motor (Qt 6.10 ou mais). Atualize o MODO.</p>"
+    else:
+        cards = "".join(_plugin_card(
+            e["nome"], (f'v{e["versao"]} · ' if e["versao"] else "") + ("ativa" if e["ativa"] else "desativada"),
+            e["descricao"] or e["erro"] or "",
+            ([("Abrir", f'{a}/extensao?op=abrir&id={e["id"]}', "")] if e["ativa"] and e["popup"] else [])
+            + [("Desativar" if e["ativa"] else "Ativar", f'{a}/extensao?op={"desativar" if e["ativa"] else "ativar"}&id={e["id"]}', ""),
+               ("Remover", f'{a}/extensao?op=remover&id={e["id"]}', "quiet")],
+            off=not e["ativa"]) for e in extensions) or "<p>Nenhuma extensão instalada.</p>"
+        ext_block = f"""{cards}
+<form class="install" action="{a}/instalar-loja" method="get">
+  <label for="loja">Link da extensão na Chrome Web Store</label>
+  <div class="row"><input id="loja" name="url" placeholder="https://chromewebstore.google.com/detail/…" autocomplete="off">
+  <button type="submit">Instalar</button></div>
+</form>
+<p class="small">Ou instale de um arquivo: <a href="{a}/instalar-extensao?tipo=arquivo">.zip ou .crx</a> · <a href="{a}/instalar-extensao?tipo=pasta">pasta descompactada</a>.
+Só extensões Manifest V3 funcionam, e algumas podem funcionar só em parte no motor do MODO.</p>"""
+
+    installed = "".join(_plugin_card(
+        p["nome"], ("ativo" if p["ativo"] else "desativado") + (f' · {p["onde"]}' if p["onde"] else ""), p["descricao"],
+        [("Desativar" if p["ativo"] else "Ativar", f'{a}/plugin?op={"desativar" if p["ativo"] else "ativar"}&id={p["id"]}', ""),
+         ("Remover", f'{a}/plugin?op=remover&id={p["id"]}', "quiet")], off=not p["ativo"]) for p in plugins
+    ) or "<p>Nenhum plugin instalado ainda.</p>"
+    sample = "".join(_plugin_card(e["nome"], e["onde"], e["descricao"],
+                                  [("Instalar", f'{a}/exemplo?id={e["id"]}', "")]) for e in examples)
+    sample_block = f'<div class="label">Exemplos para instalar</div>{sample}' if sample else ""
+
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Plugins e extensões</title><style>{_vars(theme)}{_CSS}
+body {{ align-items:flex-start; }}
+main.home {{ text-align:left; }}
+h2 {{ font: 400 22px/1.3 Georgia, serif; margin:34px 0 6px; }}
+.card {{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin:10px 0; }}
+.card.off {{ opacity:.65; }}
+.card .head {{ display:flex; justify-content:space-between; gap:12px; align-items:baseline; }}
+.card .head span {{ font-size:13px; color:var(--muted); white-space:nowrap; }}
+.card p {{ font-size:14px; margin:6px 0 10px; }}
+.acts {{ display:flex; gap:8px; flex-wrap:wrap; }}
+.mini {{ font-size:13px; border:1px solid var(--line); border-radius:8px; padding:4px 12px; text-decoration:none; }}
+.mini:hover {{ border-color:var(--fg); }}
+.mini.quiet {{ border-color:transparent; color:var(--muted); }}
+.small {{ font-size:13px; }}
+.install {{ margin:16px 0 6px; }}
+.install label {{ font-size:13px; color:var(--muted); }}
+.row {{ display:flex; gap:8px; margin-top:6px; }}
+.row input {{ flex:1; min-width:0; font:inherit; font-size:14px; padding:9px 12px; border-radius:10px;
+              border:1px solid var(--line); background:var(--card); color:var(--fg); }}
+.row button {{ font:inherit; font-size:14px; padding:9px 16px; border-radius:10px; border:0; background:var(--fg); color:var(--bg); cursor:pointer; }}
+</style></head><body><main class="home">
+<div class="eyebrow">Plugins e extensões</div>
+<h1>Deixe o MODO do seu jeito.</h1>
+<p>Plugins e extensões rodam nas páginas que você abre. Instale só o que você confia.</p>
+<h2>Plugins do MODO</h2>
+<p class="small">Scripts e estilos por site, comandos novos na barra de comandos e reações aos momentos da sessão.
+<a href="{a}/pasta-plugins">Abrir a pasta de plugins</a> para criar o seu (veja o README).</p>
+{installed}
+{sample_block}
+<h2>Extensões do Chrome</h2>
+{ext_block}
+<div class="principle">{escape(PRINCIPIO)}</div>
+</main></body></html>"""

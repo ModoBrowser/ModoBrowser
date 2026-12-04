@@ -1,6 +1,10 @@
 """Testes da lógica que não depende do Qt. Rode com: python -m unittest"""
 
 import hashlib
+import io
+import json
+import struct
+import zipfile
 import pathlib
 import tempfile
 import unittest
@@ -13,6 +17,7 @@ from modo import adblock
 from modo.semana import week_stats
 from modo.util import parse_sites, unique_name
 from modo.calc import evaluate
+from modo import plugins as PL
 from modo.pages import block_html, new_tab_html
 from modo.session import FocusSession
 from modo.styles import PALETTES, build_style, pick_palette
@@ -288,6 +293,79 @@ class TestV030(unittest.TestCase):
             self.assertEqual(Store(d).active_session()["intencao"], "Ler")
             st.save_active_session(None)
             self.assertIsNone(Store(d).active_session())
+
+
+class TestPlugins(unittest.TestCase):
+    def _plugin(self, d, pasta="p1", **data):
+        folder = pathlib.Path(d) / pasta
+        folder.mkdir()
+        files = data.pop("_files", {})
+        for name, content in files.items():
+            (folder / name).write_text(content, encoding="utf-8")
+        (folder / "plugin.json").write_text(json.dumps(data), encoding="utf-8")
+        return folder
+
+    def test_carrega_e_decide_onde_roda(self):
+        with tempfile.TemporaryDirectory() as d:
+            self._plugin(d, "yt", nome="YT", sites=["youtube.com"], quando="em_sessao", estilo="a.css",
+                         _files={"a.css": "#c{display:none}"})
+            self._plugin(d, "ruim", descricao="sem nome")
+            (pathlib.Path(d) / "solto.txt").write_text("x")
+            found = PL.load_plugins(pathlib.Path(d))
+            self.assertEqual([p.id for p in found], ["yt"])
+            yt = found[0]
+            self.assertTrue(yt.runs_on("m.youtube.com", True))
+            self.assertFalse(yt.runs_on("m.youtube.com", False))
+            self.assertFalse(yt.runs_on("notyoutube.com", True))
+            self.assertIn("#c{display:none}", yt.page_js())
+
+    def test_nao_le_arquivos_fora_da_pasta(self):
+        with tempfile.TemporaryDirectory() as d:
+            (pathlib.Path(d) / "segredo.txt").write_text("senha")
+            p = PL.load_plugin(self._plugin(d, "x", nome="X", sites=["*"], script="../segredo.txt"))
+            self.assertEqual(p.script, "")
+
+    def test_comandos_eventos_e_quando_invalidos(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = PL.load_plugin(self._plugin(d, "x", nome="X", quando="talvez",
+                                            comandos=[{"nome": "A", "abrir": "https://a"}, {"nome": "B"}, "c"],
+                                            eventos={"reflect": {"mensagem": "oi"}, "outro": {}}))
+            self.assertEqual(p.quando, "sempre")
+            self.assertEqual([c["nome"] for c in p.comandos], ["A"])
+            self.assertEqual(list(p.eventos), ["reflect"])
+
+    def test_exemplos_validos(self):
+        exemplos = PL.load_plugins(pathlib.Path("modo/plugins_exemplo"))
+        self.assertEqual(len(exemplos), 4)
+
+    def test_web_store_e_crx(self):
+        eid = "eimadpbcbfnmbkopoojfekhnkhdbieeh"
+        self.assertEqual(PL.webstore_id(f"https://chromewebstore.google.com/detail/dark-reader/{eid}?hl=pt"), eid)
+        self.assertEqual(PL.webstore_id(eid), eid)
+        self.assertIsNone(PL.webstore_id("https://example.com"))
+        self.assertIn(f"id%3D{eid}", PL.crx_download_url(eid))
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("manifest.json", json.dumps({
+                "manifest_version": 3, "name": "__MSG_nome__", "version": "1.2", "default_locale": "pt_BR",
+                "permissions": ["storage", "tabs"], "host_permissions": ["<all_urls>"]}))
+            z.writestr("_locales/pt_BR/messages.json", json.dumps({"nome": {"message": "Leitor Escuro"}}))
+        zdata = buf.getvalue()
+        crx3 = b"Cr24" + struct.pack("<II", 3, 5) + b"12345" + zdata
+        crx2 = b"Cr24" + struct.pack("<III", 2, 3, 2) + b"abcde" + zdata
+        self.assertEqual(PL.crx_to_zip(crx3), zdata)
+        self.assertEqual(PL.crx_to_zip(crx2), zdata)
+        self.assertEqual(PL.crx_to_zip(zdata), zdata)
+        with self.assertRaises(ValueError):
+            PL.crx_to_zip(b"nada")
+        resumo = PL.manifest_summary(crx3)
+        self.assertEqual((resumo["nome"], resumo["versao"], resumo["manifesto"]), ("Leitor Escuro", "1.2", 3))
+        textos = PL.describe_permissions(resumo)
+        self.assertEqual(textos[0], "ler e alterar todas as páginas que você abre")
+        self.assertIn("ver suas abas", textos)
+        with tempfile.TemporaryDirectory() as d:
+            zipfile.ZipFile(io.BytesIO(zdata)).extractall(d)
+            self.assertEqual(PL.manifest_summary(pathlib.Path(d))["nome"], "Leitor Escuro")
 
 
 class TestTema(unittest.TestCase):

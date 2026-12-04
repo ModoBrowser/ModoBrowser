@@ -1,0 +1,8 @@
+{
+  "nome": "Sem distrações no YouTube",
+  "descricao": "Durante o modo foco, esconde comentários, recomendações, Shorts e o feed da página inicial. O vídeo que você abriu continua lá.",
+  "versao": "1.0",
+  "sites": ["youtube.com"],
+  "quando": "em_sessao",
+  "estilo": "estilo.css"
+}
