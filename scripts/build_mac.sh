@@ -28,7 +28,19 @@ STAGE="$(mktemp -d)"
 cp -R dist/MODO.app "$STAGE/"
 ln -s /Applications "$STAGE/Aplicativos"
 rm -f "$DMG"
-hdiutil create -volname "MODO" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+# O hdiutil às vezes falha com "Resource busy" nas máquinas do GitHub: tenta de novo.
+for tentativa in 1 2 3 4 5; do
+  if hdiutil create -volname "MODO" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null; then
+    break
+  fi
+  if [ "$tentativa" = 5 ]; then
+    echo "Não consegui criar o .dmg." >&2
+    exit 1
+  fi
+  echo "hdiutil falhou (tentativa $tentativa), tentando de novo…"
+  hdiutil info >/dev/null 2>&1 || true
+  sleep $((tentativa * 10))
+done
 rm -rf "$STAGE"
 
 echo
