@@ -141,6 +141,12 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 - **Transições curtas** na lateral, na barra de comandos e nos avisos (`animacoes`).
 - **Foco que flui**: se o MODO fechar no meio de uma sessão, ele oferece continuar; avisa 2 minutos antes do fim; e liga o modo leitura sozinho em artigos durante a sessão (`leitura_automatica`).
 
+### Chegar e dar retorno (0.5.0)
+
+- **Apresentação** na primeira abertura: Entrar, Focar e Refletir em três telas, com o último passo para começar. "Ver a apresentação" na barra de comandos.
+- **Enviar sugestão**: escolha o tipo (algo atrapalhou, uma ideia, algo foi bom), escreva e copie o texto, abra no GitHub ou envie por e-mail. A versão do MODO e o sistema vão junto; nenhum site ou dado pessoal. Para ativar o e-mail, preencha `email_sugestoes` no `config.json`.
+- **Trazer do Chrome**: favoritos lidos direto do Chrome, Edge, Brave ou Chromium (tela Favoritos, busca na barra de comandos, "Adicionar aos favoritos"). Senhas importadas do `.csv` que o próprio navegador exporta e guardadas no cofre do sistema: DPAPI no Windows, Chaves no macOS, `secret-tool` (libsecret) no Linux. Nenhuma senha fica legível nos arquivos do MODO. **Ctrl+Shift+L** preenche usuário e senha no site; o preenchimento só acontece quando você pede e só em páginas https.
+
 ### Organizar e estudar (0.4.0)
 
 - **Grupos por intenção** (Ctrl+Shift+G): guarda as abas abertas com um nome. Ao fim de uma sessão, o MODO oferece guardar as abas como a intenção. Reabra pela nova aba ou pela barra de comandos ("Abrir grupo: …"); as abas só carregam quando você vai a elas.

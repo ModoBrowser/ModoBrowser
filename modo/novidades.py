@@ -1,6 +1,12 @@
 """O que há de novo em cada versão: aparece uma vez depois de atualizar."""
 
 NOTAS = {
+    "0.5.0": [
+        ("Traga seus favoritos e senhas", "Favoritos direto do Chrome, Edge ou Brave. Senhas pelo arquivo exportado, guardadas no cofre do seu sistema. Ctrl+Shift+L preenche no site."),
+        ("Enviar sugestão", "Conte o que funcionou e o que atrapalhou, direto do MODO. A versão vai junto; nenhum dado seu."),
+        ("Apresentação", "Entrar, Focar e Refletir em três telas. Reveja quando quiser: “Ver a apresentação” na barra de comandos."),
+        ("Mais seguro", "Sites comuns não conseguem mais acionar comandos internos do MODO."),
+    ],
     "0.4.0": [
         ("Grupos por intenção", "Guarde as abas de uma tarefa com um nome (Ctrl+Shift+G) e reabra tudo depois. Ao fim de uma sessão, o MODO oferece guardar."),
         ("Perfis", "Trabalho e Pessoal separados: logins, histórico e abas de cada um, em janelas próprias. “Novo perfil” na barra de comandos."),

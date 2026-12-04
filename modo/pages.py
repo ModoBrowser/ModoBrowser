@@ -123,6 +123,7 @@ ATALHOS = {
         ("Dividir a tela", [["Ctrl", "Shift", "D"]], None),
         ("Janela flutuante", [["Ctrl", "Shift", "P"]], None),
         ("Resumir a página", [["Alt", "S"]], None),
+        ("Preencher senha", [["Ctrl", "Shift", "L"]], None),
         ("Marcar o texto selecionado", [["Ctrl", "Shift", "H"]], None),
         ("Plugins e extensões", [["Ctrl", "Shift", "E"]], None),
     ],
