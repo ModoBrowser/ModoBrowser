@@ -97,14 +97,19 @@ class _Mac(_Backend):
     def put(self, key: str, secret: str) -> None:
         # O comando `security` só recebe a senha como argumento; ela fica visível por um instante
         # na lista de processos do próprio usuário, como em qualquer uso desse comando.
-        subprocess.run(["security", "add-generic-password", "-U", "-s", SERVICE, "-a", key, "-w", secret],
+        # Guardada em base64: o `security -w` devolve em hexadecimal senhas com acentos ou símbolos.
+        encoded = "b64:" + base64.b64encode(secret.encode()).decode()
+        subprocess.run(["security", "add-generic-password", "-U", "-s", SERVICE, "-a", key, "-w", encoded],
                        check=True, capture_output=True, timeout=20)
         return None
 
     def get(self, key: str, blob: str | None) -> str | None:
         r = subprocess.run(["security", "find-generic-password", "-s", SERVICE, "-a", key, "-w"],
                            capture_output=True, text=True, timeout=20)
-        return r.stdout.rstrip("\n") if r.returncode == 0 else None
+        if r.returncode != 0:
+            return None
+        value = r.stdout.rstrip("\n")
+        return base64.b64decode(value[4:]).decode() if value.startswith("b64:") else value
 
     def delete(self, key: str) -> None:
         subprocess.run(["security", "delete-generic-password", "-s", SERVICE, "-a", key],
