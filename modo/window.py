@@ -847,7 +847,6 @@ class MainWindow(QMainWindow):
         self.store.remember_intention(intention, minutes, list(only_sites or []))
         self.session = FocusSession(intention, minutes, only_sites=list(only_sites or []))
         self._save_active_session()
-        self._plugin_event("entrar_foco")
         for t in self.tabs:
             if t.place != "float" and not t.pending_url:
                 self._apply_plugins(t)
@@ -861,6 +860,7 @@ class MainWindow(QMainWindow):
         self._focus_page()
         extra = f" Só {len(self.session.only_sites)} site(s) liberado(s)." if self.session.only_sites else ""
         self.toast.show_message(f"Modo foco ativado por {minutes} min.{extra} Bom trabalho.")
+        self._plugin_event("entrar_foco", f"Modo foco ativado por {minutes} min.")
 
     # Reflect ----------------------------------------------------------
     def _save_active_session(self) -> None:
@@ -1161,8 +1161,8 @@ class MainWindow(QMainWindow):
             if plugin.runs_on(host, self.session is not None):
                 tab.page.runJavaScript(plugin.page_js(), APP_WORLD)
 
-    def _plugin_event(self, name: str) -> None:
-        messages = []
+    def _plugin_event(self, name: str, lead: str = "") -> None:
+        messages = [lead] if lead else []
         for plugin in self.active_plugins():
             action = plugin.eventos.get(name)
             if not action:
@@ -1171,7 +1171,7 @@ class MainWindow(QMainWindow):
                 messages.append(str(action["mensagem"]))
             if isinstance(action.get("abrir"), str):
                 self.new_tab(action["abrir"], switch=False)
-        if messages:
+        if len(messages) > (1 if lead else 0):
             self.toast.show_message("  ·  ".join(messages), 5000)
 
     def _run_plugin_command(self, command: dict) -> None:
@@ -1289,7 +1289,7 @@ class MainWindow(QMainWindow):
     def _on_extension_changed(self, *_args) -> None:
         tab = self.current_tab()
         if tab is not None and tab.page.title() == "Plugins e extensões":
-            QTimer.singleShot(150, lambda: self.show_plugins(tab.page))
+            QTimer.singleShot(150, lambda: self._refresh_plugins(tab.page))
 
     def set_extension_enabled(self, ext_id: str, enabled: bool) -> None:
         info = self._find_extension(ext_id)
@@ -1353,6 +1353,14 @@ class MainWindow(QMainWindow):
         if page is not None:
             page.setHtml(html, QUrl(f"{INTERNAL}/plugins"))
 
+    def _refresh_plugins(self, page: QWebEnginePage) -> None:
+        """Redesenha a tela de plugins, se a aba ainda existir e ainda for ela."""
+        try:
+            if page.title() == "Plugins e extensões":
+                self.show_plugins(page)
+        except RuntimeError:  # a aba (ou a janela) foi fechada
+            pass
+
     @staticmethod
     def _extension_version(info) -> str:
         try:
@@ -1393,7 +1401,7 @@ class MainWindow(QMainWindow):
             self.plugins_dir.mkdir(parents=True, exist_ok=True)
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.plugins_dir)))
             return
-        QTimer.singleShot(120, lambda: self.show_plugins(page))
+        QTimer.singleShot(120, lambda: self._refresh_plugins(page))
 
     # ------------------------------------------------------------------
     # Sugestões de busca (desligadas por padrão: enviam o que você digita ao buscador)
