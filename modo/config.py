@@ -31,6 +31,7 @@ DEFAULTS = {
     "resumo_ia": False,              # resumo de página com IA (Claude). Desligado: o resumo é feito no computador
     "ia_chave": "",                  # chave da API da Anthropic, só usada se resumo_ia estiver ligado
     "ia_modelo": "claude-haiku-5-5",
+    "email_sugestoes": "",           # se preenchido, "Enviar sugestão" oferece enviar por e-mail
     "atalhos_busca": {
         "w": "https://pt.wikipedia.org/w/index.php?search=",
         "yt": "https://www.youtube.com/results?search_query=",
@@ -197,6 +198,36 @@ class Store:
 
     def group(self, name: str) -> dict | None:
         return next((g for g in self.groups() if g["nome"] == name), None)
+
+    # Favoritos -----------------------------------------------------
+    def favorites(self) -> list[dict]:
+        return self._load("favoritos.json", [])
+
+    def add_favorites(self, items: list[dict]) -> int:
+        """Acrescenta favoritos (sem repetir endereço). Devolve quantos eram novos."""
+        current = self.favorites()
+        known = {f["url"] for f in current}
+        added = 0
+        for item in items:
+            url = item.get("url", "")
+            if url.startswith(("http://", "https://")) and url not in known:
+                current.append({"titulo": item.get("titulo") or url, "url": url,
+                                "pasta": item.get("pasta") or "Favoritos", "adicionado": time.time()})
+                known.add(url)
+                added += 1
+        if added:
+            self._save("favoritos.json", current)
+        return added
+
+    def remove_favorite(self, url: str) -> None:
+        self._save("favoritos.json", [f for f in self.favorites() if f["url"] != url])
+
+    def search_favorites(self, text: str, limit: int = 6) -> list[dict]:
+        from .util import normalize
+        q = normalize(text.strip())
+        if not q:
+            return []
+        return [f for f in self.favorites() if q in normalize(f["titulo"]) or q in f["url"].lower()][:limit]
 
     # Marcações de texto ----------------------------------------------
     def highlights(self) -> dict:

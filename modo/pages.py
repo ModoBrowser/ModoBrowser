@@ -7,6 +7,7 @@ from urllib.parse import quote
 from . import PRINCIPIO, TAGLINE
 from .logo import SELO, mark_svg
 from .styles import PALETTES
+from .util import host_of
 
 INTERNAL = "https://modo.local"
 
@@ -231,7 +232,7 @@ def new_tab_html(intention: str | None, remaining: str | None, read_later: list[
 {action}
 {items}
 {commands_html(mac)}
-<div class="links"><a href="{INTERNAL}/acao/semana">Sua semana</a>·<a href="{INTERNAL}/acao/marcacoes">Marcações</a>·<a href="{INTERNAL}/acao/downloads">Downloads</a></div>
+<div class="links"><a href="{INTERNAL}/acao/semana">Sua semana</a>·<a href="{INTERNAL}/acao/favoritos">Favoritos</a>·<a href="{INTERNAL}/acao/marcacoes">Marcações</a>·<a href="{INTERNAL}/acao/downloads">Downloads</a>·<a href="{INTERNAL}/acao/sugestao">Enviar sugestão</a></div>
 </main>{_countdown(ends_at, "sessão concluída")}</body></html>"""
 
 
@@ -335,30 +336,138 @@ def week_html(stats: dict, theme: str = "claro") -> str:
 </main></body></html>"""
 
 
-def welcome_html(theme: str = "claro") -> str:
-    steps = [
-        ("Enter", "Cada sessão começa com uma intenção e um tempo: 25, 50 ou 90 minutos."),
-        ("Focus", "A interface some. Sites que distraem ganham uma pausa gentil, nunca uma proibição."),
-        ("Reflect", "No fim, um resumo honesto de onde o tempo foi. Sem culpa."),
-    ]
-    cards = "".join(f'<div><b>{t}</b><span>{escape(d)}</span></div>' for t, d in steps)
+def welcome_html(theme: str = "claro", can_import: str = "") -> str:
+    """Apresentação da primeira abertura: Entrar, Focar, Refletir e um último passo para começar.
+
+    can_import: nome do navegador de onde dá para trazer favoritos ("Chrome"), ou "" se nenhum.
+    """
+    a = f"{INTERNAL}/acao"
+    import_btn = (f'<a class="btn" href="{a}/importar">Trazer favoritos e senhas do {escape(can_import)}</a><br>'
+                  if can_import else "")
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <title>Bem-vindo ao MODO</title><style>{_vars(theme)}{_CSS}
-.steps {{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin:26px 0; text-align:left; }}
-.steps div {{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }}
-.steps b {{ display:block; color:var(--accent); font-weight:400; letter-spacing:.12em; margin-bottom:6px; }}
-.steps span {{ font-size:14px; color:var(--muted); line-height:1.5; }}
-@media (max-width:620px) {{ .steps {{ grid-template-columns:minmax(0, 1fr); }} }}
-</style></head><body><main class="home">
+main.tour {{ width:min(620px, 92vw); }}
+.step {{ display:none; }}
+.step.on {{ display:block; animation:in .35s ease both; }}
+@keyframes in {{ from {{ opacity:0; transform:translateY(8px); }} to {{ opacity:1; transform:none; }} }}
+@media (prefers-reduced-motion: reduce) {{ .step.on {{ animation:none; }} }}
+.num {{ font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); margin:18px 0 4px; }}
+.step h1 {{ margin-top:4px; }}
+.step p {{ max-width:470px; margin:0 auto 6px; }}
+.mock {{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px; margin:26px auto 22px;
+         max-width:440px; text-align:left; box-shadow:0 12px 34px rgba(0,0,0,.06); }}
+.mock .q {{ font:400 19px/1.35 Georgia, serif; margin-bottom:12px; }}
+.mock .field {{ border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:15px; }}
+.mock .field i {{ display:inline-block; width:1px; height:17px; background:var(--fg); vertical-align:-3px;
+                  margin-left:2px; animation:blink 1s steps(1) infinite; }}
+@keyframes blink {{ 50% {{ opacity:0; }} }}
+.chips {{ display:flex; gap:8px; margin-top:12px; }}
+.chips span {{ border:1px solid var(--line); border-radius:99px; padding:4px 14px; font-size:14px; color:var(--muted); }}
+.chips span.sel {{ background:var(--fg); color:var(--bg); border-color:var(--fg); }}
+.mock .host {{ font-size:13px; color:var(--muted); }}
+.mock .row {{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:14px; }}
+.mock .tiny {{ font-size:13px; padding:6px 14px; border-radius:9px; background:var(--fg); color:var(--bg); }}
+.mock .tiny.q2 {{ background:none; color:var(--muted); padding:6px 4px; }}
+.stat {{ display:flex; gap:22px; margin-bottom:14px; }}
+.stat b {{ display:block; font:400 26px/1.1 Georgia, serif; }}
+.stat span {{ font-size:13px; color:var(--muted); }}
+.keys {{ font-size:28px; margin:26px 0 8px; }}
+.keys kbd {{ font-size:22px; padding:6px 14px; }}
+.dots {{ display:flex; justify-content:center; gap:8px; margin:22px 0 8px; }}
+.dots button {{ width:8px; height:8px; border-radius:99px; border:0; padding:0; background:var(--line); cursor:pointer; }}
+.dots button.on {{ background:var(--fg); width:22px; }}
+.nav {{ display:flex; justify-content:center; gap:10px; align-items:center; }}
+.nav button {{ font:inherit; font-size:15px; padding:10px 22px; border-radius:10px; cursor:pointer;
+               border:1px solid var(--line); background:none; color:var(--fg); }}
+.nav button.primary {{ background:var(--fg); color:var(--bg); border-color:var(--fg); }}
+.nav button[hidden] {{ display:none; }}
+.skip {{ display:inline-block; margin-top:8px; font-size:13px; color:var(--muted); text-decoration:none; }}
+.skip[hidden] {{ display:none; }}
+</style></head><body><main class="home tour">
 {_mark(theme)}
 <div class="brand"><b>MODO</b>{escape(TAGLINE)}</div>
-<h1>Um navegador para fazer uma coisa de cada vez.</h1>
-<div class="steps">{cards}</div>
-<p>Aperte <kbd>Ctrl</kbd> <kbd>K</kbd> a qualquer momento para abrir sites e comandos.</p>
-<a class="btn primary" href="{INTERNAL}/acao/sessao">Entrar no modo foco</a><br>
-<a class="btn quiet" href="{INTERNAL}/acao/inicio">Só navegar por enquanto</a>
+
+<section class="step on" data-step="1">
+  <div class="num">1 de 3 · Entrar</div>
+  <h1>Comece dizendo o que você quer fazer.</h1>
+  <p>Cada sessão começa com uma intenção e um tempo. Escrever a intenção já separa o que importa do resto.</p>
+  <div class="mock" aria-hidden="true">
+    <div class="q">No que você quer focar agora?</div>
+    <div class="field">Escrever o relatório de vendas<i></i></div>
+    <div class="chips"><span>25 min</span><span class="sel">50 min</span><span>90 min</span></div>
+  </div>
+</section>
+
+<section class="step" data-step="2">
+  <div class="num">2 de 3 · Focar</div>
+  <h1>O resto do mundo espera um pouco.</h1>
+  <p>A interface some. Quando um site que distrai aparece, o MODO faz uma pausa gentil e lembra da sua intenção. Você sempre pode seguir em frente.</p>
+  <div class="mock" aria-hidden="true">
+    <div class="host">instagram.com</div>
+    <div class="q" style="margin:6px 0 4px">Isso pode esperar?</div>
+    <div class="host">Agora você está em: Escrever o relatório de vendas</div>
+    <div class="row"><span class="tiny">Voltar ao foco</span><span class="tiny q2">Liberar 5 minutos</span></div>
+  </div>
+</section>
+
+<section class="step" data-step="3">
+  <div class="num">3 de 3 · Refletir</div>
+  <h1>No fim, um olhar honesto. Sem culpa.</h1>
+  <p>Ao terminar, o MODO mostra onde o tempo foi e pergunta como foi. Com o tempo, você vê seus padrões em “Sua semana”.</p>
+  <div class="mock" aria-hidden="true">
+    <div class="stat"><div><b>48 min</b><span>focado</span></div><div><b>2</b><span>pausas gentis</span></div></div>
+    <div class="q" style="font-size:17px">Conseguiu o que queria?</div>
+    <div class="chips"><span class="sel">Sim</span><span>Em parte</span><span>Não</span></div>
+  </div>
+</section>
+
+<section class="step" data-step="4">
+  <div class="num">Pronto</div>
+  <h1>Tudo começa com uma tecla.</h1>
+  <div class="keys"><kbd>Ctrl</kbd> <kbd>K</kbd></div>
+  <p>Abre sites, buscas e todos os comandos: entrar no foco, abas, resumo da página, grupos e mais.</p>
+  <div style="margin-top:26px">
+    {import_btn}<a class="btn primary" href="{a}/sessao">Entrar no modo foco</a><br>
+    <a class="btn quiet" href="{a}/inicio">Só navegar por enquanto</a>
+  </div>
+</section>
+
+<div class="dots" role="tablist" aria-label="Passos"></div>
+<div class="nav"><button id="back" hidden>Voltar</button><button id="next" class="primary">Próximo</button></div>
+<a class="skip" id="skip" href="{a}/inicio">Pular a apresentação</a>
 <div class="principle">{escape(PRINCIPIO)}</div>
-</main></body></html>"""
+</main>
+<script>
+(() => {{
+  const steps = [...document.querySelectorAll('.step')];
+  const dots = document.querySelector('.dots');
+  const back = document.getElementById('back'), next = document.getElementById('next');
+  const skip = document.getElementById('skip');
+  let at = 0;
+  steps.forEach((_, i) => {{
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', 'Passo ' + (i + 1));
+    b.onclick = () => go(i);
+    dots.appendChild(b);
+  }});
+  function go(i) {{
+    at = Math.max(0, Math.min(steps.length - 1, i));
+    steps.forEach((s, j) => s.classList.toggle('on', j === at));
+    [...dots.children].forEach((d, j) => d.classList.toggle('on', j === at));
+    back.hidden = at === 0;
+    const last = at === steps.length - 1;
+    next.hidden = last; skip.hidden = last;
+    document.body.dataset.passo = at + 1;
+  }}
+  back.onclick = () => go(at - 1);
+  next.onclick = () => go(at + 1);
+  document.addEventListener('keydown', e => {{
+    if (e.key === 'ArrowRight') go(at + 1);
+    if (e.key === 'ArrowLeft') go(at - 1);
+  }});
+  go(0);
+}})();
+</script></body></html>"""
 
 
 def news_html(version: str, notes: list[tuple[str, str]], theme: str = "claro") -> str:
@@ -483,3 +592,131 @@ a.x {{ color:var(--muted); text-decoration:none; padding:0 4px; }}
 {body}
 <div class="principle">{escape(PRINCIPIO)}</div>
 </main></body></html>"""
+
+
+def feedback_html(theme: str, version: str, system: str, email: bool, sent: str = "") -> str:
+    """Tela 'Enviar sugestão'. O texto só sai do MODO pelo caminho que a pessoa escolher."""
+    a = f"{INTERNAL}/acao"
+    mail_btn = '<button name="op" value="email">Enviar por e-mail</button>' if email else ""
+    note = f'<p class="ok">{escape(sent)}</p>' if sent else ""
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Enviar sugestão</title><style>{_vars(theme)}{_CSS}
+main.home {{ text-align:left; }}
+form {{ margin-top:22px; }}
+.kinds {{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }}
+.kinds label {{ border:1px solid var(--line); border-radius:99px; padding:6px 16px; cursor:pointer; font-size:14px; }}
+.kinds input {{ position:absolute; opacity:0; }}
+.kinds label:has(input:checked) {{ background:var(--fg); color:var(--bg); border-color:var(--fg); }}
+textarea {{ width:100%; min-height:170px; font:inherit; font-size:15px; padding:12px 14px; border-radius:12px;
+            border:1px solid var(--line); background:var(--card); color:var(--fg); resize:vertical; }}
+.meta {{ font-size:13px; color:var(--muted); margin:8px 0 18px; }}
+.acts {{ display:flex; gap:8px; flex-wrap:wrap; }}
+.acts button {{ font:inherit; font-size:14px; padding:10px 18px; border-radius:10px; cursor:pointer;
+                border:1px solid var(--line); background:none; color:var(--fg); }}
+.acts button.primary {{ background:var(--fg); color:var(--bg); border-color:var(--fg); }}
+.ok {{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 14px; }}
+</style></head><body><main class="home">
+<div class="eyebrow">Enviar sugestão</div>
+<h1>Conte o que funcionou e o que atrapalhou.</h1>
+<p>Cada mensagem é lida. Problemas, ideias e elogios ajudam a decidir a próxima versão.</p>
+{note}
+<form action="{a}/sugestao" method="get">
+  <div class="kinds" role="radiogroup" aria-label="Tipo">
+    <label><input type="radio" name="tipo" value="Problema" checked> Algo atrapalhou</label>
+    <label><input type="radio" name="tipo" value="Ideia"> Tenho uma ideia</label>
+    <label><input type="radio" name="tipo" value="Elogio"> Algo foi bom</label>
+  </div>
+  <textarea name="texto" required placeholder="O que aconteceu? O que você estava tentando fazer?"></textarea>
+  <div class="meta">Vai junto: MODO {escape(version)} · {escape(system)}. Nenhum site, histórico ou dado seu é enviado.</div>
+  <div class="acts">
+    <button class="primary" name="op" value="copiar">Copiar texto</button>
+    {mail_btn}
+    <button name="op" value="github">Abrir no GitHub</button>
+  </div>
+</form>
+<p class="small" style="font-size:13px;color:var(--muted);margin-top:14px">“Copiar texto” serve para colar onde for mais fácil para você: WhatsApp, e-mail, Telegram.</p>
+<div class="principle">{escape(PRINCIPIO)}</div>
+</main></body></html>"""
+
+
+def import_html(theme: str, profiles: list[dict], favorites: int, vault_name: str, vault_ok: bool,
+                logins: list[dict]) -> str:
+    """Tela 'Trazer do Chrome': favoritos direto do navegador, senhas por um .csv exportado."""
+    a = f"{INTERNAL}/acao"
+    if profiles:
+        rows = "".join(
+            f'<div class="item"><div><b>{escape(p["navegador"])}</b> · {escape(p["perfil"])}'
+            f'<small>{p["total"]} favorito(s)</small></div>'
+            f'<a class="mini" href="{a}/importar-favoritos?arquivo={quote(str(p["arquivo"]), safe="")}">Trazer</a></div>'
+            for p in profiles)
+    else:
+        rows = "<p>Não encontrei Chrome, Edge, Brave ou Chromium neste computador.</p>"
+    fav_line = (f'<p class="small">Você tem {favorites} favorito(s) no MODO. <a href="{a}/favoritos">Ver favoritos</a> · '
+                f'eles também aparecem na barra de comandos (<kbd>Ctrl</kbd> <kbd>K</kbd>).</p>' if favorites else "")
+    if vault_ok:
+        pw_block = f"""<ol>
+<li>No Chrome, abra <b>Gerenciador de senhas → Configurações → Exportar senhas</b> e salve o arquivo .csv.</li>
+<li><a href="{a}/importar-senhas">Escolher o arquivo .csv</a></li>
+<li>Depois de importar, o MODO oferece apagar o .csv, porque ele guarda as senhas sem proteção.</li></ol>
+<p class="small">As senhas ficam no {escape(vault_name)}, não num arquivo do MODO. Para preencher num site, aperte
+<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>L</kbd>.</p>"""
+    else:
+        pw_block = ("<p>Para guardar senhas, o MODO usa o cofre do sistema, e não encontrei um aqui. No Linux, instale o "
+                    "pacote <b>libsecret-tools</b> (comando <code>secret-tool</code>) e abra esta tela de novo.</p>")
+    saved = "".join(
+        f'<div class="item"><div>{escape(l["site"])}<small>{escape(l["usuario"] or "sem usuário")}</small></div>'
+        f'<a class="mini quiet" href="{a}/senha?op=remover&id={escape(l["id"])}">Remover</a></div>' for l in logins)
+    saved_block = f'<div class="label">Senhas guardadas ({len(logins)})</div><div class="box">{saved}</div>' if logins else ""
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Trazer do Chrome</title><style>{_vars(theme)}{_CSS}{_LIST_CSS}</style></head><body><main class="home">
+<div class="eyebrow">Trazer do Chrome</div>
+<h1>Leve o que importa, deixe o resto.</h1>
+<p>Favoritos e senhas do navegador que você usava. Nada é apagado de lá.</p>
+<h2>Favoritos</h2>
+<div class="box">{rows}</div>
+{fav_line}
+<h2>Senhas</h2>
+{pw_block}
+{saved_block}
+<div class="principle">{escape(PRINCIPIO)}</div>
+</main></body></html>"""
+
+
+def favorites_html(theme: str, favorites: list[dict]) -> str:
+    a = f"{INTERNAL}/acao"
+    folders: dict[str, list[dict]] = {}
+    for f in favorites:
+        folders.setdefault(f.get("pasta") or "Favoritos", []).append(f)
+    blocks = "".join(
+        f'<div class="label">{escape(folder)}</div><div class="box">' + "".join(
+            f'<div class="item"><a href="{escape(f["url"])}">{escape(f["titulo"])}<small>{escape(host_of(f["url"]))}</small></a>'
+            f'<a class="mini quiet" title="Remover" href="{a}/favorito?op=remover&url={quote(f["url"], safe="")}">×</a></div>'
+            for f in items) + "</div>"
+        for folder, items in folders.items())
+    body = blocks or (f'<p>Nenhum favorito ainda. <a href="{a}/importar">Trazer do Chrome</a> ou use '
+                      '“Adicionar aos favoritos” na barra de comandos.</p>')
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<title>Favoritos</title><style>{_vars(theme)}{_CSS}{_LIST_CSS}</style></head><body><main class="home">
+<div class="eyebrow">Favoritos</div>
+<h1>Seus lugares de sempre.</h1>
+<p>Também dá para achar qualquer um deles digitando na barra de comandos (<kbd>Ctrl</kbd> <kbd>K</kbd>).</p>
+{body}
+<div class="principle">{escape(PRINCIPIO)}</div>
+</main></body></html>"""
+
+
+_LIST_CSS = """
+body { align-items:flex-start; }
+main.home { text-align:left; }
+h2 { font: 400 22px/1.3 Georgia, serif; margin:34px 0 8px; }
+.box { background:var(--card); border:1px solid var(--line); border-radius:14px; margin:8px 0 12px; overflow:hidden; }
+.item { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 16px;
+        border-top:1px solid var(--line); }
+.item:first-child { border-top:0; }
+.item a:first-child, .item > div { min-width:0; text-decoration:none; }
+.item small { display:block; font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mini { font-size:13px; border:1px solid var(--line); border-radius:8px; padding:4px 12px; text-decoration:none; white-space:nowrap; }
+.mini.quiet { border-color:transparent; color:var(--muted); }
+.small { font-size:13px; }
+ol { padding-left:20px; } ol li { margin:6px 0; }
+"""

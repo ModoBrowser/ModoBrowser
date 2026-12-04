@@ -53,6 +53,12 @@ PAGES["/artigo"] = ("text/html", "<html><head><title>Artigo</title></head><body>
                                   + "".join("<p>" + "Texto corrido sobre foco e atencao. " * 14 + "</p>" for _ in range(9))
                                   + "</article></body></html>")
 
+PAGES["/login"] = ("text/html", "<html><head><title>Entrar</title></head><body><form>"
+                                "<input type='email' name='email'><input type='password' name='senha'>"
+                                "<button>Entrar</button></form></body></html>")
+PAGES["/ataque"] = ("text/html", "<html><head><title>Ataque</title></head><body>"
+                                 "<a id='a' href='https://modo.local/acao/exemplo?id=lembrete-de-agua'>x</a></body></html>")
+
 
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802

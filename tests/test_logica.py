@@ -493,5 +493,113 @@ class TestV040(unittest.TestCase):
         self.assertIn("Nenhuma marcação", highlights_html("claro", {}))
 
 
+
+class TestV050(unittest.TestCase):
+    """Apresentação, sugestões, favoritos e senhas."""
+
+    def setUp(self):
+        import os
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = pathlib.Path(self.tmp.name)
+        self.old = os.environ.get("MODO_COFRE")
+        os.environ["MODO_COFRE"] = "memoria"
+
+    def tearDown(self):
+        import os
+        if self.old is None:
+            os.environ.pop("MODO_COFRE", None)
+        else:
+            os.environ["MODO_COFRE"] = self.old
+        self.tmp.cleanup()
+
+    def _chrome(self, base, folder="Default"):
+        prof = base / "google-chrome" / folder
+        prof.mkdir(parents=True)
+        (prof / "Bookmarks").write_text(json.dumps({"roots": {
+            "bookmark_bar": {"type": "folder", "name": "Bookmarks bar", "children": [
+                {"type": "url", "name": "GitHub", "url": "https://github.com/"},
+                {"type": "folder", "name": "Estudo", "children": [
+                    {"type": "url", "name": "Dicio", "url": "https://www.dicio.com.br/"},
+                    {"type": "url", "name": "Config", "url": "chrome://settings"}]}]},
+            "other": {"type": "folder", "name": "Other", "children": []}}}), encoding="utf-8")
+        (base / "google-chrome" / "Local State").write_text(json.dumps(
+            {"profile": {"info_cache": {folder: {"name": "Pessoal"}}}}), encoding="utf-8")
+        return prof / "Bookmarks"
+
+    def test_favoritos_do_chrome(self):
+        from modo import importar as IM
+        path = self._chrome(self.dir)
+        items = IM.read_bookmarks(path)
+        self.assertEqual([i["titulo"] for i in items], ["GitHub", "Dicio"])  # chrome:// fica de fora
+        self.assertEqual(items[1]["pasta"], "Barra de favoritos / Estudo")
+        found = IM.find_browser_profiles(self.dir, "linux")
+        self.assertEqual(found, [{"navegador": "Chrome", "perfil": "Pessoal", "arquivo": path, "total": 2}])
+        self.assertEqual(IM.find_browser_profiles(self.dir / "nada", "linux"), [])
+        store = Store(self.dir / "modo")
+        self.assertEqual(store.add_favorites(items), 2)
+        self.assertEqual(store.add_favorites(items), 0)  # não repete
+        self.assertEqual([f["titulo"] for f in store.search_favorites("dic")], ["Dicio"])
+        self.assertEqual(store.search_favorites(""), [])
+        store.remove_favorite("https://github.com/")
+        self.assertEqual(len(store.favorites()), 1)
+
+    def test_csv_de_senhas(self):
+        from modo import importar as IM
+        chrome = ("﻿name,url,username,password,note\n"
+                  "github.com,https://github.com/login,joao,s3nha,\n"
+                  "app,android://abc@com.app/,joao,x,\n"
+                  "vazio,https://a.com/,joao,,\n")
+        rows = IM.parse_passwords_csv(chrome)
+        self.assertEqual(rows, [{"url": "https://github.com/login", "senha": "s3nha", "usuario": "joao", "nome": "github.com"}])
+        firefox = '"url","username","password","httpRealm"\n"https://b.com","ana","p,1",""\n'
+        self.assertEqual(IM.parse_passwords_csv(firefox)[0]["senha"], "p,1")
+        with self.assertRaises(ValueError):
+            IM.parse_passwords_csv("a,b\n1,2\n")
+
+    def test_cofre(self):
+        from modo.cofre import Vault, matches, site_of
+        self.assertEqual(site_of("https://www.Site.com/x"), "site.com")
+        self.assertTrue(matches("site.com", "login.site.com"))
+        self.assertTrue(matches("site.com", "www.site.com"))
+        self.assertFalse(matches("login.site.com", "site.com"))
+        self.assertFalse(matches("site.com", "outrosite.com"))
+        v = Vault(self.dir)
+        self.assertTrue(v.add("https://www.site.com/entrar", "joao", "um"))
+        self.assertTrue(v.add("https://site.com/", "joao", "dois"))  # mesmo site e usuário: atualiza
+        self.assertEqual(len(v.all()), 1)
+        entry = v.logins_for("conta.site.com")[0]
+        self.assertEqual(v.password(entry["id"]), "dois")
+        self.assertNotIn("dois", (self.dir / "senhas.json").read_text())  # nada legível no disco
+        self.assertEqual(v.import_rows([{"url": "https://b.com", "usuario": "", "senha": "x"}]), 1)
+        v.remove(entry["id"])
+        self.assertIsNone(v.password(entry["id"]))
+        self.assertEqual([i["site"] for i in v.all()], ["b.com"])
+
+    def test_cofre_indisponivel(self):
+        import os
+        from modo import cofre
+        os.environ["MODO_COFRE"] = ""
+        v = cofre.Vault(self.dir)
+        v.backend = cofre._Backend()  # nenhum cofre do sistema
+        self.assertFalse(v.add("https://a.com", "u", "p"))
+        self.assertEqual(v.all(), [])
+
+    def test_paginas(self):
+        from modo.pages import favorites_html, feedback_html, import_html, welcome_html
+        w = welcome_html("claro", "Chrome")
+        self.assertEqual(w.count('class="step'), 4)
+        self.assertIn("Trazer favoritos e senhas do Chrome", w)
+        self.assertNotIn("Trazer favoritos", welcome_html("claro", ""))
+        f = feedback_html("claro", "0.5.0", "Linux <6>", email=False)
+        self.assertIn("MODO 0.5.0 · Linux &lt;6&gt;", f)
+        self.assertNotIn('value="email"', f)
+        self.assertIn('value="email"', feedback_html("claro", "0.5.0", "x", email=True))
+        i = import_html("claro", [], 0, "", False, [])
+        self.assertIn("libsecret-tools", i)
+        fav = favorites_html("claro", [{"titulo": "<b>", "url": "https://a.com", "pasta": "Estudo"}])
+        self.assertIn("&lt;b&gt;", fav)
+        self.assertIn("Estudo", fav)
+
+
 if __name__ == "__main__":
     unittest.main()

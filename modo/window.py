@@ -1,14 +1,16 @@
 """Janela principal do MODO."""
 
 import json
+import platform
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QPoint, QRectF, QStandardPaths, QTimer, QUrl, QUrlQuery, Qt
+from PyQt6.QtCore import QEvent, QPoint, QRectF, QStandardPaths, QTimer, QUrl, QUrlQuery, Qt, qVersion
 from PyQt6.QtGui import QCursor, QDesktopServices, QGuiApplication, QKeySequence, QPainterPath, QRegion, QShortcut
 from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PyQt6.QtWebEngineCore import (QWebEngineDownloadRequest, QWebEnginePage, QWebEngineProfile, QWebEngineScript,
@@ -22,11 +24,14 @@ from PyQt6.QtWidgets import (
 from . import __version__
 from .config import Store, create_profile, default_dir, list_profiles, private_dir, profile_name
 from . import resumo as RS
+from . import importar as IM
+from .cofre import HAS_PASSWORD_FIELD_JS, Vault, fill_js
 from .koala import FECHAR as FECHAR_COALA, FRASES as FRASES_COALA, koala_html
 from . import adblock
 from . import plugins as PL
 from .novidades import notes_for
-from .pages import (INTERNAL, block_html, breathe_html, highlights_html, new_tab_html, news_html, plugins_html, week_html,
+from .pages import (INTERNAL, block_html, breathe_html, favorites_html, feedback_html, highlights_html,
+                    import_html, new_tab_html, news_html, plugins_html, week_html,
                     welcome_html)
 from .semana import week_stats
 from .calc import evaluate
@@ -66,6 +71,8 @@ class ModoPage(QWebEnginePage):
 
     def acceptNavigationRequest(self, url: QUrl, nav_type, is_main_frame: bool) -> bool:
         if url.host() == INTERNAL_HOST and url.path().startswith("/acao/"):
+            if self.url().host() != INTERNAL_HOST:
+                return False  # um site comum não pode acionar comandos do MODO
             target = QUrl(url)
             QTimer.singleShot(0, lambda: self.win.handle_action(self, target))
             return False
@@ -337,6 +344,8 @@ class MainWindow(QMainWindow):
         self.group_banner = UpdateBanner(self.container, self._save_offered_group, lambda: self.group_banner.hide())
         self._offered_group = ""
         self.last_summary: list[str] = []
+        self.vault = None if private else Vault(self.store.dir)
+        self._password_offered: set[str] = set()
         self.koala: QWebEngineView | None = None  # easter egg, criado no primeiro Ctrl+1
         self._koala_count = 0
         self._koala_timer = QTimer(self, singleShot=True, interval=9000, timeout=self.hide_koala)
@@ -416,6 +425,7 @@ class MainWindow(QMainWindow):
         sc("Ctrl+Shift+G", self.save_tabs_as_group)
         sc("Ctrl+Shift+H", self.mark_selection)
         sc("Alt+S", self.summarize_page)
+        sc("Ctrl+Shift+L", self.fill_password)
         sc("Esc", self._escape)
         sc("Ctrl+1", self.show_koala)  # easter egg
         sc("Ctrl+F", self.open_find)
@@ -507,6 +517,7 @@ class MainWindow(QMainWindow):
         page.loadFinished.connect(lambda ok: self._auto_reader(tab, ok))
         page.loadFinished.connect(lambda ok: self._apply_plugins(tab) if ok else None)
         page.loadFinished.connect(lambda ok: self._restore_marks(tab) if ok else None)
+        page.loadFinished.connect(lambda ok: self._offer_password(tab) if ok else None)
         page.iconChanged.connect(lambda icon: self._on_icon(tab, icon))
         if hasattr(page, "findTextFinished"):
             page.findTextFinished.connect(lambda r: self._on_find_result(tab, r))
@@ -847,6 +858,30 @@ class MainWindow(QMainWindow):
                 self.open_group(name)
         elif action == "marcacoes":
             self.show_highlights(page)
+        elif action == "apresentacao":
+            self.show_tour(page)
+        elif action == "sugestao":
+            self._feedback_action(page, url)
+        elif action == "importar":
+            self.show_import(page)
+        elif action == "importar-favoritos":
+            self.import_favorites(QUrlQuery(url).queryItemValue("arquivo", QUrl.ComponentFormattingOption.FullyDecoded))
+            self.show_import(page)
+        elif action == "importar-senhas":
+            path, _ = QFileDialog.getOpenFileName(self, "Senhas exportadas", str(Path.home()), "Arquivo CSV (*.csv)")
+            if path:
+                self.import_passwords_file(path)
+            self.show_import(page)
+        elif action == "senha":
+            q = QUrlQuery(url)
+            if q.queryItemValue("op") == "remover" and self.vault is not None:
+                self.vault.remove(q.queryItemValue("id"))
+            self.show_import(page)
+        elif action == "favoritos":
+            self.show_favorites(page)
+        elif action == "favorito":
+            self.store.remove_favorite(QUrlQuery(url).queryItemValue("url", QUrl.ComponentFormattingOption.FullyDecoded))
+            self.show_favorites(page)
         elif action == "marcacao":
             q = QUrlQuery(url)
             self.store.remove_highlight(q.queryItemValue("url", QUrl.ComponentFormattingOption.FullyDecoded),
@@ -1060,7 +1095,7 @@ class MainWindow(QMainWindow):
             if tab is None:
                 return
         if not seen and not state.get("ultima_verificacao") and not self.store.read_later:
-            tab.page.setHtml(welcome_html(self.theme), QUrl(f"{INTERNAL}/boas-vindas"))
+            self.show_tour(tab.page)
         elif notes_for(__version__):
             tab.page.setHtml(news_html(__version__, notes_for(__version__), self.theme), QUrl(f"{INTERNAL}/novidades"))
 
@@ -1181,6 +1216,189 @@ class MainWindow(QMainWindow):
 
     def toggle_fullscreen(self) -> None:
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
+
+    # ------------------------------------------------------------------
+    # Apresentação, sugestões
+    # ------------------------------------------------------------------
+    def _internal_page(self, page: QWebEnginePage | None) -> QWebEnginePage | None:
+        if page is not None:
+            return page
+        cur = self.current_tab()
+        if cur is not None and cur.is_internal():
+            return cur.page
+        tab = self.new_tab(home=False)
+        return tab.page if tab else (cur.page if cur else None)
+
+    def show_tour(self, page: QWebEnginePage | None = None) -> None:
+        found = [] if self.private else IM.find_browser_profiles()
+        page = self._internal_page(page)
+        if page is not None:
+            page.setHtml(welcome_html(self.theme, found[0]["navegador"] if found else ""),
+                         QUrl(f"{INTERNAL}/boas-vindas"))
+
+    @staticmethod
+    def system_label() -> str:
+        name = {"Darwin": "macOS"}.get(platform.system(), platform.system())
+        version = platform.mac_ver()[0] if name == "macOS" else platform.release()
+        return f"{name} {version}".strip()
+
+    def feedback_text(self, kind: str, text: str) -> str:
+        return (f"[{kind}] {text.strip()}\n\n---\nMODO {__version__} · {self.system_label()} · Qt {qVersion()}")
+
+    def show_feedback(self, page: QWebEnginePage | None = None, sent: str = "") -> None:
+        page = self._internal_page(page)
+        if page is not None:
+            html = feedback_html(self.theme, __version__, self.system_label(),
+                                 bool(self.store.config.get("email_sugestoes")), sent)
+            page.setHtml(html, QUrl(f"{INTERNAL}/sugestao"))
+
+    def _feedback_action(self, page: QWebEnginePage, url: QUrl) -> None:
+        from urllib.parse import parse_qs
+        form = {k: v[0] for k, v in parse_qs(url.query(QUrl.ComponentFormattingOption.FullyEncoded)).items()}
+        op, text = form.get("op", ""), form.get("texto", "").strip()
+        if not op:
+            self.show_feedback(page)
+            return
+        if not text:
+            self.toast.show_message("Escreva a sugestão antes de enviar.")
+            return
+        kind = form.get("tipo", "Ideia")
+        body = self.feedback_text(kind, text)
+        title = f"[{kind}] " + " ".join(text.split())[:70]
+        if op == "copiar":
+            QApplication.clipboard().setText(body)
+            self.show_feedback(page, "Texto copiado. Cole onde preferir: WhatsApp, e-mail, Telegram. Obrigado!")
+        elif op == "email" and self.store.config.get("email_sugestoes"):
+            q = QUrlQuery()
+            q.addQueryItem("subject", f"MODO · {title}")
+            q.addQueryItem("body", body)
+            mail = QUrl(f"mailto:{self.store.config['email_sugestoes']}")
+            mail.setQuery(q)
+            QDesktopServices.openUrl(mail)
+            self.show_feedback(page, "Abri o seu programa de e-mail com a mensagem pronta. Obrigado!")
+        elif op == "github":
+            q = QUrlQuery()
+            q.addQueryItem("title", title)
+            q.addQueryItem("body", body)
+            issue = QUrl("https://github.com/ModoBrowser/ModoBrowser/issues/new")
+            issue.setQuery(q)
+            self.new_tab(issue.toString())
+
+    # ------------------------------------------------------------------
+    # Favoritos e senhas de outro navegador
+    # ------------------------------------------------------------------
+    def show_import(self, page: QWebEnginePage | None = None) -> None:
+        page = self._internal_page(page)
+        if page is None:
+            return
+        vault = self.vault
+        html = import_html(self.theme, IM.find_browser_profiles(), len(self.store.favorites()),
+                           vault.name if vault else "", bool(vault and vault.available),
+                           vault.all() if vault else [])
+        page.setHtml(html, QUrl(f"{INTERNAL}/importar"))
+
+    def import_favorites(self, path: str) -> int:
+        allowed = {str(p["arquivo"]) for p in IM.find_browser_profiles()}
+        if path not in allowed:  # só os arquivos de favoritos que o próprio MODO encontrou
+            self.toast.show_message("Não encontrei esses favoritos.")
+            return 0
+        try:
+            items = IM.read_bookmarks(Path(path))
+        except (OSError, ValueError):
+            self.toast.show_message("Não consegui ler os favoritos desse navegador.")
+            return 0
+        added = self.store.add_favorites(items)
+        self.toast.show_message(f"{added} favorito(s) trazido(s)." if added else "Esses favoritos já estavam no MODO.")
+        return added
+
+    def import_passwords_file(self, path: str, ask: bool = True) -> int:
+        if self.vault is None or not self.vault.available:
+            self.toast.show_message("Não há um cofre de senhas disponível neste computador.")
+            return 0
+        try:
+            rows = IM.parse_passwords_csv(Path(path).read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeDecodeError, ValueError) as e:
+            self.toast.show_message(str(e) if isinstance(e, ValueError) else "Não consegui ler esse arquivo.")
+            return 0
+        if not rows:
+            self.toast.show_message("Nenhuma senha de site encontrada nesse arquivo.")
+            return 0
+        if ask and QMessageBox.question(
+                self, "Importar senhas",
+                f"Importar {len(rows)} senha(s) para o {self.vault.name}?") != QMessageBox.StandardButton.Yes:
+            return 0
+        try:
+            count = self.vault.import_rows(rows)
+        except (OSError, subprocess.SubprocessError) as e:
+            self.toast.show_message(f"O cofre do sistema recusou guardar as senhas: {e}")
+            return 0
+        self.toast.show_message(f"{count} senha(s) guardada(s) no {self.vault.name}.")
+        if ask and QMessageBox.question(
+                self, "Apagar o arquivo?",
+                "O arquivo .csv guarda as senhas sem nenhuma proteção. Apagar agora?") == QMessageBox.StandardButton.Yes:
+            try:
+                Path(path).unlink()
+            except OSError:
+                self.toast.show_message("Não consegui apagar o arquivo. Apague-o você mesmo.")
+        return count
+
+    def _password_page_ok(self, tab: Tab) -> bool:
+        url = tab.page.url()
+        return url.scheme() == "https" or (url.scheme() == "http" and url.host() in ("127.0.0.1", "localhost"))
+
+    def fill_password(self, entry_id: str | None = None) -> None:
+        tab = self.current_tab()
+        if self.vault is None or tab is None or tab.is_internal() or not self._password_page_ok(tab):
+            self.toast.show_message("Abra a página de login de um site (https) para preencher a senha.")
+            return
+        logins = self.vault.logins_for(tab.page.url().host())
+        if entry_id:
+            logins = [i for i in logins if i["id"] == entry_id]
+        if not logins:
+            self.toast.show_message("Nenhuma senha guardada para este site.")
+            return
+        if len(logins) > 1:
+            self.palette.open("Preencher senha")
+            return
+        login = logins[0]
+        try:
+            secret = self.vault.password(login["id"])
+        except (OSError, subprocess.SubprocessError):
+            secret = None
+        if not secret:
+            self.toast.show_message("O cofre do sistema não liberou essa senha.")
+            return
+        tab.page.runJavaScript(fill_js(login["usuario"], secret), APP_WORLD,
+                               lambda r: self.toast.show_message(
+                                   "Senha preenchida." if r == "senha" else
+                                   "Usuário preenchido. A senha vai na próxima tela: aperte Ctrl+Shift+L de novo." if r
+                                   else "Não achei os campos de login nesta página."))
+
+    def _offer_password(self, tab: Tab) -> None:
+        if self.vault is None or tab.is_internal() or not self._password_page_ok(tab):
+            return
+        host = tab.page.url().host()
+        if host in self._password_offered or not self.vault.logins_for(host):
+            return
+
+        def check(has_field) -> None:
+            if has_field and tab is self.current_tab():
+                self._password_offered.add(host)
+                self.toast.show_message("Senha guardada para este site. Ctrl+Shift+L preenche.", 5000)
+        tab.page.runJavaScript(HAS_PASSWORD_FIELD_JS, APP_WORLD, check)
+
+    def add_current_to_favorites(self) -> None:
+        tab = self.current_tab()
+        if tab is None or tab.is_internal() or not tab.url_text().startswith(("http://", "https://")):
+            self.toast.show_message("Abra uma página para guardar nos favoritos.")
+            return
+        added = self.store.add_favorites([{"url": tab.url_text(), "titulo": tab.title(), "pasta": "Favoritos"}])
+        self.toast.show_message("Adicionada aos favoritos." if added else "Essa página já está nos favoritos.")
+
+    def show_favorites(self, page: QWebEnginePage | None = None) -> None:
+        page = self._internal_page(page)
+        if page is not None:
+            page.setHtml(favorites_html(self.theme, self.store.favorites()), QUrl(f"{INTERNAL}/favoritos"))
 
     # ------------------------------------------------------------------
     # Janelas: perfis e janela privada
@@ -2101,6 +2319,12 @@ class MainWindow(QMainWindow):
              else "Procurar atualizações", f"versão {__version__}",
              self._start_update if self._pending_update else lambda: self.updater.check(force=True)),
             ("Plugins e extensões", "Ctrl+Shift+E", self.show_plugins),
+            ("Enviar sugestão", "conte o que achou", self.show_feedback),
+            ("Ver a apresentação", "Entrar, Focar, Refletir", self.show_tour),
+            ("Trazer favoritos e senhas do Chrome", "importar", self.show_import),
+            ("Favoritos", "seus lugares de sempre", self.show_favorites),
+            ("Adicionar aos favoritos", "esta página", self.add_current_to_favorites),
+            ("Preencher senha", "Ctrl+Shift+L", self.fill_password),
             ("Resumir a página", "Alt+S", self.summarize_page),
             ("Marcar o texto selecionado", "Ctrl+Shift+H", self.mark_selection),
             ("Marcações", "trechos que você marcou", self.show_highlights),
@@ -2112,6 +2336,11 @@ class MainWindow(QMainWindow):
             ("Abrir configurações", "", lambda: QDesktopServices.openUrl(
                 QUrl.fromLocalFile(str(self.store.config_path)))),
         ]
+        cur = self.current_tab()
+        if self.vault is not None and cur is not None and not cur.is_internal():
+            for login in self.vault.logins_for(cur.page.url().host()):
+                commands.append((f"Preencher senha: {login['usuario'] or login['site']}", login["site"],
+                                 lambda i=login["id"]: self.fill_password(i)))
         for g in self.store.groups():
             commands.append((f"Abrir grupo: {g['nome']}", f"{len(g.get('abas', []))} aba(s)",
                              lambda n=g["nome"]: self.open_group(n)))
@@ -2131,12 +2360,14 @@ class MainWindow(QMainWindow):
         later = [(f"Ler depois: {i.get('titulo') or i['url']}", "",
                   lambda u=i["url"]: self.open_read_later(u)) for i in reversed(self.store.read_later)]
 
+        favorites = [(f"Favorito: {f['titulo']}", f.get("pasta", ""), lambda u=f["url"]: self.open_text(u), f["url"])
+                     for f in self.store.search_favorites(t, 5)]
         history = [(f"Histórico: {h.get('titulo') or h['url']}", host_of(h["url"]),
                     lambda u=h["url"]: self.open_text(u), h["url"]) for h in self.store.search_history(t, 6)]
         self._want_suggestions(t)
         suggestions = [(f"Buscar: {q}", "sugestão", lambda q=q: self.open_text(q))
                        for q in self._suggestions.get(t, [])]
-        entries = filter_entries(t, commands + tabs + later) + history + suggestions
+        entries = filter_entries(t, commands + tabs + later) + favorites + history + suggestions
         if t:
             shortcuts = self.store.config.get("atalhos_busca", {})
             target = to_url(t, self.store.config["busca"], shortcuts)
