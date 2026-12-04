@@ -105,7 +105,8 @@ ATALHOS = {
         ("Barra de comandos", [["Ctrl", "K"]], None),
         ("Ir para um endereço", [["Ctrl", "L"]], None),
         ("Nova aba · fechar", [["Ctrl", "T"], ["Ctrl", "W"]], None),
-        ("Próxima aba", [["Ctrl", "Tab"]], [["Meta", "Tab"]]),
+        ("Aba anterior (por uso)", [["Ctrl", "Tab"]], [["Meta", "Tab"]]),
+        ("Próxima · anterior na ordem", [["Ctrl", "PgDn"], ["Ctrl", "PgUp"]], None),
         ("Mostrar as abas", [["Ctrl", "B"]], None),
         ("Voltar · avançar", [["Alt", "←"], ["Alt", "→"]], None),
         ("Recarregar", [["Ctrl", "R"]], None),
@@ -117,6 +118,8 @@ ATALHOS = {
         ("Zoom", [["Ctrl", "+"], ["Ctrl", "−"]], None),
         ("Tamanho normal", [["Ctrl", "0"]], None),
         ("Salvar em PDF", [["Ctrl", "P"]], None),
+        ("Dividir a tela", [["Ctrl", "Shift", "D"]], None),
+        ("Janela flutuante", [["Ctrl", "Shift", "P"]], None),
     ],
     "Focar": [
         ("Modo foco: entrar e sair", [["Ctrl", "Shift", "F"]], None),

@@ -57,6 +57,11 @@ QListWidget { border: none; background: transparent; outline: 0; }
 QListWidget::item { border-radius: 8px; padding: 0; margin: 1px 0; }
 QListWidget::item:hover { background: $hover; }
 QListWidget::item:selected { background: $sel; color: $fg; }
+#tabDot { background: $line2; border-radius: 4px; margin: 4px; }
+#tabTitleSleeping { color: $muted; }
+#tabPreview { background: $surface; border: 1px solid $line2; border-radius: 10px; padding: 6px; }
+QSplitter::handle { background: $line; }
+QSplitter::handle:hover { background: $line2; }
 #tabClose { border: none; background: transparent; color: $faint; font-size: 15px; }
 #tabClose:hover { color: $fg; }
 

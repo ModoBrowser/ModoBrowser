@@ -12,6 +12,7 @@ class FocusSession:
         # Modo "só estes sites": se houver lista, todo o resto ganha a pausa gentil.
         self.only_sites = [s.strip().lower().removeprefix("www.") for s in (only_sites or []) if s.strip()]
         self.ads_blocked = 0
+        self.warned = False  # aviso de 2 minutos antes do fim já mostrado
         self.duration = minutes * 60
         self.started = now if now is not None else time.time()
         self.time_by_host: dict[str, float] = {}

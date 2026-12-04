@@ -2,13 +2,13 @@
 
 from typing import Callable
 
-from PyQt6.QtCore import QByteArray, QEvent, Qt, QTimer
+from PyQt6.QtCore import QByteArray, QEasingCurve, QEvent, QPoint, QPropertyAnimation, Qt, QTimer
 try:
     from PyQt6.QtSvgWidgets import QSvgWidget
 except ImportError:  # sem o módulo de SVG, fica só o nome
     QSvgWidget = None
 from PyQt6.QtWidgets import (
-    QButtonGroup, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit, QListWidget,
+    QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLayout, QLineEdit, QListWidget,
     QListWidgetItem, QProgressBar, QPushButton, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -16,7 +16,36 @@ from . import PRINCIPIO, TAGLINE
 from .logo import SELO, TINTA, mark_svg
 from .util import fmt_duration, normalize, parse_sites
 
-Entry = tuple[str, str, Callable[[], None]]  # (texto, dica à direita, ação)
+Entry = tuple  # (texto, dica à direita, ação[, endereço para carregar antes do clique])
+
+ANIMATE = {"on": True}  # a janela liga/desliga conforme "animacoes" no config.json
+
+
+def fade_in(widget: QWidget, ms: int = 140) -> None:
+    """Surge suave (opacidade 0 -> 1)."""
+    if not ANIMATE["on"]:
+        return
+    effect = QGraphicsOpacityEffect(widget)
+    widget.setGraphicsEffect(effect)
+    anim = QPropertyAnimation(effect, b"opacity", widget)
+    anim.setDuration(ms)
+    anim.setStartValue(0.0)
+    anim.setEndValue(1.0)
+    anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+    anim.finished.connect(lambda: widget.setGraphicsEffect(None))
+    anim.start(QPropertyAnimation.DeletionPolicy.DeleteWhenStopped)
+
+
+def slide_in(widget: QWidget, start: QPoint, end: QPoint, ms: int = 170) -> None:
+    if not ANIMATE["on"]:
+        widget.move(end)
+        return
+    anim = QPropertyAnimation(widget, b"pos", widget)
+    anim.setDuration(ms)
+    anim.setStartValue(start)
+    anim.setEndValue(end)
+    anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+    anim.start(QPropertyAnimation.DeletionPolicy.DeleteWhenStopped)
 
 
 # ---------------------------------------------------------------------------
@@ -35,8 +64,11 @@ class Toast(QLabel):
         self.adjustSize()
         p = self.parentWidget()
         self.move((p.width() - self.width()) // 2, p.height() - self.height() - 32)
+        was_visible = self.isVisible()
         self.show()
         self.raise_()
+        if not was_visible:
+            fade_in(self)
         self._timer.start(ms)
 
 
@@ -67,6 +99,14 @@ class UpdateBanner(QFrame):
         self.go.show()
         self.later.show()
         self.later.setText("Agora não")
+        self._show()
+
+    def ask(self, text: str, yes: str, no: str) -> None:
+        self.label.setText(text)
+        self.go.setText(yes)
+        self.later.setText(no)
+        self.go.show()
+        self.later.show()
         self._show()
 
     def busy(self, text: str) -> None:
@@ -156,12 +196,22 @@ class FindBar(QFrame):
 # Barra lateral (abas + ler depois)
 # ---------------------------------------------------------------------------
 class _TabRow(QWidget):
-    def __init__(self, title: str, on_close: Callable[[], None], width: int):
+    def __init__(self, title: str, on_close: Callable[[], None], width: int, icon=None, note: str = ""):
         super().__init__()
         lay = QHBoxLayout(self)
         lay.setContentsMargins(10, 6, 4, 6)
-        label = QLabel()
-        label.setText(label.fontMetrics().elidedText(title, Qt.TextElideMode.ElideRight, width - 56))
+        lay.setSpacing(8)
+        mark = QLabel()
+        mark.setFixedSize(16, 16)
+        mark.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        if icon is not None:
+            mark.setPixmap(icon.pixmap(16, 16))
+        else:
+            mark.setObjectName("tabDot")
+        lay.addWidget(mark)
+        label = QLabel(objectName="tabTitleSleeping" if note else "")
+        text = f"{title}  ·  {note}" if note else title
+        label.setText(label.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, width - 80))
         label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         close = QToolButton(text="×", objectName="tabClose")
         close.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -186,6 +236,12 @@ class Sidebar(QFrame):
         self.tabs_title = QLabel(objectName="sideTitle")
         self.tabs = QListWidget()
         self.tabs.itemClicked.connect(self._tab_clicked)
+        self.tabs.setMouseTracking(True)
+        self.tabs.itemEntered.connect(self._hover_tab)
+        self.tabs.viewport().installEventFilter(self)
+        self.preview = QLabel(parent, objectName="tabPreview")
+        self.preview.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.preview.hide()
         new_tab = QPushButton("+  Nova aba")
         new_tab.clicked.connect(lambda: win.new_tab())
 
@@ -224,8 +280,10 @@ class Sidebar(QFrame):
             item.setData(Qt.ItemDataRole.UserRole, i)
             # Adia a ação: fechar a aba reconstrói esta lista, e o botão não pode
             # ser destruído enquanto ainda trata o próprio clique.
+            note = ("ao lado" if tab.place == "split" else "flutuando" if tab.place == "float"
+                    else "dormindo" if tab is not current and tab.is_sleeping() else "")
             row = _TabRow(tab.title(), lambda _=False, t=tab: QTimer.singleShot(0, lambda: win.close_tab(t)),
-                          self.WIDTH)
+                          self.WIDTH, tab.icon, note)
             item.setSizeHint(row.sizeHint())
             self.tabs.addItem(item)
             self.tabs.setItemWidget(item, row)
@@ -244,6 +302,31 @@ class Sidebar(QFrame):
             self.read_later.addItem(item)
 
         self.session_btn.setText("Sair do modo foco" if win.session else "Entrar no modo foco")
+
+    def _hover_tab(self, item: QListWidgetItem) -> None:
+        idx = item.data(Qt.ItemDataRole.UserRole)
+        tabs = self.win.tabs
+        tab = tabs[idx] if 0 <= idx < len(tabs) else None
+        if tab is None or tab.preview is None or tab is self.win.current_tab():
+            self.preview.hide()
+            return
+        self.preview.setPixmap(tab.preview)
+        self.preview.adjustSize()
+        rect = self.tabs.visualItemRect(item)
+        y = self.tabs.viewport().mapTo(self.parentWidget(), rect.topLeft()).y()
+        y = max(8, min(y, self.parentWidget().height() - self.preview.height() - 8))
+        self.preview.move(self.WIDTH + 10, y)
+        self.preview.show()
+        self.preview.raise_()
+
+    def eventFilter(self, obj, event) -> bool:
+        if obj is self.tabs.viewport() and event.type() == QEvent.Type.Leave:
+            self.preview.hide()
+        return super().eventFilter(obj, event)
+
+    def hideEvent(self, event) -> None:
+        self.preview.hide()
+        super().hideEvent(event)
 
     def refresh_downloads(self) -> None:
         downloads = self.win.downloads[:6]
@@ -281,11 +364,16 @@ class Sidebar(QFrame):
 # Barra de comandos (Ctrl+K)
 # ---------------------------------------------------------------------------
 class CommandPalette(QFrame):
-    def __init__(self, parent: QWidget, build_entries: Callable[[str], list[Entry]]):
+    def __init__(self, parent: QWidget, build_entries: Callable[[str], list[Entry]],
+                 completer: Callable[[str], str | None] | None = None,
+                 on_highlight: Callable[[str | None], None] | None = None):
         super().__init__(parent)
         self.setObjectName("palette")
         self.build_entries = build_entries
+        self.completer = completer
+        self.on_highlight = on_highlight
         self.entries: list[Entry] = []
+        self._typed_len = 0
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 8)
@@ -297,7 +385,9 @@ class CommandPalette(QFrame):
         lay.addWidget(self.list)
 
         self.edit.textChanged.connect(self._populate)
+        self.edit.textEdited.connect(self._complete)
         self.edit.installEventFilter(self)
+        self.list.currentRowChanged.connect(self._highlight)
         self.list.itemActivated.connect(lambda _: self._run())
         self.list.itemClicked.connect(lambda _: self._run())
         self.hide()
@@ -307,17 +397,49 @@ class CommandPalette(QFrame):
         width = min(600, p.width() - 40)
         self.setFixedWidth(width)
         self.move((p.width() - width) // 2, 72)
+        self._typed_len = len(prefill)
         self.edit.setText(prefill)
         self._populate(prefill)
+        was_visible = self.isVisible()
         self.show()
         self.raise_()
+        if not was_visible:
+            fade_in(self)
         self.edit.setFocus()
         self.edit.selectAll()
+
+    def _complete(self, text: str) -> None:
+        """Completa enquanto digita ('git' -> 'github.com'); Tab aceita, continuar digitando ignora."""
+        growing = len(text) > self._typed_len
+        self._typed_len = len(text)
+        if not growing or self.completer is None or self.edit.cursorPosition() != len(text):
+            return
+        full = self.completer(text)
+        if full and full.lower().startswith(text.lower()) and len(full) > len(text):
+            self.edit.blockSignals(True)
+            self.edit.setText(text + full[len(text):])
+            self.edit.setSelection(len(text), len(full) - len(text))
+            self.edit.blockSignals(False)
+            self._populate(self.edit.text())
+
+    def refresh(self) -> None:
+        """Monta a lista de novo (ex.: chegaram sugestões de busca) mantendo o que foi digitado."""
+        if self.isVisible():
+            row = self.list.currentRow()
+            self._populate(self.edit.text())
+            if 0 <= row < self.list.count():
+                self.list.setCurrentRow(row)
+
+    def _highlight(self, row: int) -> None:
+        if self.on_highlight is not None and self.isVisible():
+            entry = self.entries[row] if 0 <= row < len(self.entries) else None
+            self.on_highlight(entry[3] if entry is not None and len(entry) > 3 else None)
 
     def _populate(self, text: str) -> None:
         self.entries = self.build_entries(text)
         self.list.clear()
-        for label, hint, _ in self.entries:
+        for entry in self.entries:
+            label, hint = entry[0], entry[1]
             self.list.addItem(QListWidgetItem(f"{label}    {hint}" if hint else label))
         if self.entries:
             self.list.setCurrentRow(0)
@@ -342,6 +464,12 @@ class CommandPalette(QFrame):
                 return True
             if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
                 self._run()
+                return True
+            if key == Qt.Key.Key_Tab:
+                if self.edit.hasSelectedText():  # aceita o que foi completado
+                    self.edit.deselect()
+                    self.edit.end(False)
+                    self._typed_len = len(self.edit.text())
                 return True
         return super().eventFilter(obj, event)
 

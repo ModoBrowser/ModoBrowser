@@ -32,8 +32,36 @@ PAGES = {
 }
 
 
+# PNG 1x1 vermelho, para testar o ícone do site
+_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c63f8cfc0f01f0005000201a5e6e3d1"
+    "0000000049454e44ae426082")
+
+PAGES["/com-icone"] = ("text/html", "<html><head><title>Com icone</title>"
+                                     "<link rel='icon' href='/icone.png'></head><body>oi</body></html>")
+PAGES["/artigo"] = ("text/html", "<html><head><title>Artigo</title></head><body><article><h1>Longo</h1>"
+                                  + "".join("<p>" + "Texto corrido sobre foco e atencao. " * 14 + "</p>" for _ in range(9))
+                                  + "</article></body></html>")
+
+
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
+        if self.path == "/icone.png":
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(_PNG)))
+            self.end_headers()
+            self.wfile.write(_PNG)
+            return
+        if self.path.startswith("/sugestoes"):
+            body = json.dumps(["foco", ["foco total", "foco no trabalho"]]).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path == "/arquivo.txt":
             body = b"conteudo do MODO\n" * 64
             self.send_response(200)

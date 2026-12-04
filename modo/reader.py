@@ -56,3 +56,18 @@ READER_JS = r"""
   return "on";
 })();
 """
+
+
+# Durante uma sessão de foco: liga o modo leitura sozinho só em páginas que são
+# claramente artigos (muito texto corrido) e nunca em apps, formulários ou vídeos.
+READER_AUTO_JS = """
+(() => {
+  const root = document.documentElement;
+  if (root.dataset.modoReader === "1") return "skip";
+  if (document.querySelector('[contenteditable=""], [contenteditable="true"], textarea, input[type=password], video, canvas'))
+    return "skip";
+  const len = sel => { let s = 0; document.querySelectorAll(sel).forEach(p => { s += p.innerText.trim().length; }); return s; };
+  if (len("article p, main p, [role=main] p") < 2500 && len("p") < 4000) return "skip";
+  return """ + READER_JS.strip().rstrip(";") + """;
+})();
+"""

@@ -1,5 +1,6 @@
 """Ponto de entrada: python main.py [endereço opcional]"""
 
+import os
 import sys
 
 from PyQt6.QtGui import QIcon
@@ -10,6 +11,8 @@ from modo.window import MainWindow
 
 
 def main() -> int:
+    # Rolagem suave e desenho das páginas pela placa de vídeo (antes de o motor iniciar).
+    os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--enable-smooth-scrolling --enable-gpu-rasterization")
     if sys.platform == "win32":
         # Faz o Windows mostrar o ícone do MODO na barra de tarefas.
         try:

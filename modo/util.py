@@ -4,11 +4,24 @@ import unicodedata
 from urllib.parse import quote_plus, urlparse
 
 
-def to_url(text: str, search_url: str) -> str | None:
-    """Transforma o que a pessoa digitou em um endereço ou em uma busca."""
+def shortcut_url(text: str, shortcuts: dict[str, str]) -> str | None:
+    """Atalhos de busca: 'w foco' -> busca 'foco' na Wikipédia (se 'w' estiver definido)."""
+    key, _, rest = text.strip().partition(" ")
+    template = shortcuts.get(key.lower()) if rest.strip() else None
+    if not template:
+        return None
+    q = quote_plus(rest.strip())
+    return template.replace("%s", q) if "%s" in template else template + q
+
+
+def to_url(text: str, search_url: str, shortcuts: dict[str, str] | None = None) -> str | None:
+    """Transforma o que a pessoa digitou em um endereço, um atalho de busca ou uma busca."""
     t = text.strip()
     if not t:
         return None
+    via_shortcut = shortcut_url(t, shortcuts or {})
+    if via_shortcut:
+        return via_shortcut
     if t.startswith(("http://", "https://", "file://", "about:")):
         return t
     if " " not in t and ("." in t or t.startswith("localhost")):

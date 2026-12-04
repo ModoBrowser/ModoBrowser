@@ -1,6 +1,16 @@
 """O que há de novo em cada versão: aparece uma vez depois de atualizar."""
 
 NOTAS = {
+    "0.3.0": [
+        ("Continua de onde parou", "Ao abrir, o MODO restaura suas abas. As que você não abrir não carregam, então ele abre rápido."),
+        ("Mouse e touchpad", "Os botões laterais do mouse e o deslizar de dois dedos voltam e avançam."),
+        ("Abas mais claras", "Ícone de cada site na lateral e prévia da página ao passar o mouse."),
+        ("Ctrl+Tab pela ordem de uso", "Alterna entre as duas últimas abas, como o Alt+Tab do sistema."),
+        ("Abas que dormem", "Abas paradas liberam memória e acordam quando você volta a elas."),
+        ("Barra de comandos mais esperta", "Completa enquanto você digita, faz contas (15% de 230), converte unidades e aceita atalhos: “w foco” busca na Wikipédia."),
+        ("Tela dividida e janela flutuante", "Duas páginas lado a lado (Ctrl+Shift+D) ou um vídeo sempre por cima (Ctrl+Shift+P)."),
+        ("Foco que flui", "Se o MODO fechar no meio de uma sessão, ele oferece continuar. Aviso 2 minutos antes do fim e modo leitura automático em artigos."),
+    ],
     "0.2.0": [
         ("Só estes sites", "No Enter, escolha os sites da tarefa: todo o resto ganha a pausa gentil."),
         ("Intenções recentes", "Suas últimas intenções viram atalhos de um clique na nova aba e no Enter."),

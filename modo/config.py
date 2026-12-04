@@ -16,6 +16,20 @@ DEFAULTS = {
     "bloqueio_excecoes": [],  # sites onde o bloqueador fica desligado
     "pasta_downloads": "",    # vazio: a pasta Downloads do sistema
     "guardar_historico": True,
+    "restaurar_abas": True,          # reabre as abas da última vez
+    "dormir_abas_minutos": 15,       # abas paradas liberam memória (0 desliga)
+    "sugestoes_busca": False,        # envia o que você digita ao buscador para sugerir termos
+    "sugestoes_url": "https://suggestqueries.google.com/complete/search?client=firefox&q=",
+    "animacoes": True,
+    "gestos_touchpad": True,         # deslizar dois dedos para os lados: voltar e avançar
+    "leitura_automatica": True,      # durante uma sessão, artigos abrem no modo leitura
+    "atalhos_busca": {
+        "w": "https://pt.wikipedia.org/w/index.php?search=",
+        "yt": "https://www.youtube.com/results?search_query=",
+        "gh": "https://github.com/search?q=",
+        "mapa": "https://www.google.com/maps/search/",
+        "tr": "https://translate.google.com/?sl=auto&tl=pt&text=",
+    },
     "distracoes": [
         "youtube.com",
         "instagram.com",
@@ -107,6 +121,35 @@ class Store:
                 if len(out) >= limit:
                     break
         return out
+
+    def complete_host(self, prefix: str) -> str | None:
+        """Completa enquanto digita: 'git' -> 'github.com', pelo site mais visitado que começa assim."""
+        from .util import host_of
+        p = prefix.strip().lower()
+        if len(p) < 2 or " " in p or "/" in p:
+            return None
+        counts: dict[str, int] = {}
+        for item in self.history[-1500:]:
+            host = host_of(item["url"])
+            if host.startswith(p) and host != p:
+                counts[host] = counts.get(host, 0) + 1
+        return max(counts, key=lambda h: (counts[h], -len(h))) if counts else None
+
+    # Abas e sessão para restaurar ------------------------------------------
+    def save_tabs(self, tabs: list[dict], current: int) -> None:
+        self.save_state(abas=tabs[:50], aba_atual=current)
+
+    def load_tabs(self) -> tuple[list[dict], int]:
+        state = self.load_state()
+        tabs = [t for t in state.get("abas", []) if isinstance(t, dict) and t.get("url")]
+        return tabs, int(state.get("aba_atual", 0) or 0)
+
+    def save_active_session(self, data: dict | None) -> None:
+        self.save_state(sessao_ativa=data)
+
+    def active_session(self) -> dict | None:
+        data = self.load_state().get("sessao_ativa")
+        return data if isinstance(data, dict) else None
 
     def clear_history(self) -> None:
         self.history = []

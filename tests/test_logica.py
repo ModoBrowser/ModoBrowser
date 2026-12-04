@@ -12,6 +12,7 @@ from modo import versoes as V
 from modo import adblock
 from modo.semana import week_stats
 from modo.util import parse_sites, unique_name
+from modo.calc import evaluate
 from modo.pages import block_html, new_tab_html
 from modo.session import FocusSession
 from modo.styles import PALETTES, build_style, pick_palette
@@ -253,6 +254,40 @@ class TestV020(unittest.TestCase):
             self.assertEqual([i["intencao"] for i in st.recent_intentions()], ["ler", "Escrever"])
             st.clear_history()
             self.assertEqual(Store(d).history, [])
+
+
+class TestV030(unittest.TestCase):
+    def test_calculadora(self):
+        casos = {"15% de 230": "34,5", "(3+4)*2": "14", "2^10": "1.024", "5x3": "15", "raiz(16)": "4",
+                 "230*15%": "34,5", "1.234,5 + 0,5": "1.235", "37 c em f": "98,6 °F", "10 km em mi": "6,2137 mi"}
+        for texto, esperado in casos.items():
+            self.assertEqual(evaluate(texto), esperado, texto)
+        for texto in ["github", "2024", "1/0", "olá", "9**999", ""]:
+            self.assertIsNone(evaluate(texto), texto)
+
+    def test_atalhos_de_busca(self):
+        from modo.util import to_url
+        atalhos = {"w": "https://pt.wikipedia.org/w/index.php?search=", "m": "https://x.com/s/%s/fim"}
+        self.assertEqual(to_url("w foco total", SEARCH, atalhos), "https://pt.wikipedia.org/w/index.php?search=foco+total")
+        self.assertEqual(to_url("m café", SEARCH, atalhos), "https://x.com/s/caf%C3%A9/fim")
+        self.assertEqual(to_url("w", SEARCH, atalhos), SEARCH + "w")  # sem termo: busca normal
+        self.assertEqual(to_url("github.com", SEARCH, atalhos), "https://github.com")
+
+    def test_completar_restaurar(self):
+        with tempfile.TemporaryDirectory() as d:
+            st = Store(d)
+            for u in ["https://github.com/a", "https://github.com/b", "https://gist.github.com", "https://gitlab.com"]:
+                st.add_history(u, u)
+            self.assertEqual(st.complete_host("git"), "github.com")
+            self.assertEqual(st.complete_host("gitl"), "gitlab.com")
+            self.assertIsNone(st.complete_host("g"))
+            self.assertIsNone(st.complete_host("github.com"))
+            st.save_tabs([{"url": "https://a.com", "titulo": "A"}, {"url": "", "titulo": "vazia"}], 0)
+            self.assertEqual(Store(d).load_tabs(), ([{"url": "https://a.com", "titulo": "A"}], 0))
+            st.save_active_session({"intencao": "Ler", "inicio": 1, "minutos": 25})
+            self.assertEqual(Store(d).active_session()["intencao"], "Ler")
+            st.save_active_session(None)
+            self.assertIsNone(Store(d).active_session())
 
 
 class TestTema(unittest.TestCase):
