@@ -32,11 +32,20 @@ PAGES = {
 }
 
 
-# PNG 1x1 vermelho, para testar o ícone do site
-_PNG = bytes.fromhex(
-    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
-    "1f15c4890000000d49444154789c63f8cfc0f01f0005000201a5e6e3d1"
-    "0000000049454e44ae426082")
+def _png(size: int = 16) -> bytes:
+    """PNG válido de um quadrado vermelho, para testar o ícone do site."""
+    import struct
+    import zlib
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    rows = b"".join(b"\x00" + b"\xb8\x43\x2f\xff" * size for _ in range(size))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+_PNG = _png()
 
 PAGES["/com-icone"] = ("text/html", "<html><head><title>Com icone</title>"
                                      "<link rel='icon' href='/icone.png'></head><body>oi</body></html>")
