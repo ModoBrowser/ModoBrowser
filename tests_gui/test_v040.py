@@ -30,8 +30,8 @@ def test_grupo_guardar_e_abrir(win, qtbot, server):
 
 def test_reflect_oferece_guardar_grupo(win, qtbot, server):
     url, _ = server
-    win._begin_session("Relatório", 25, [])
     _two_pages(qtbot, win, url)
+    win._begin_session("Relatório", 25, [])
     win.end_session()
     win._finish_reflect("sim")
     assert win.group_banner.isVisible()
@@ -61,7 +61,7 @@ def test_perfil_em_outra_janela(win, qtbot):
     other = win.new_profile("Trabalho")
     try:
         qtbot.waitExposed(other)
-        assert other.windowTitle() == "MODO · Trabalho"
+        assert other.windowTitle().endswith("MODO · Trabalho")
         assert other.store.dir.parent.name == "perfis"
         assert other.profile is not win.profile
         assert any(e[0] == "Abrir perfil: Principal" for e in other._palette_entries("perfil"))

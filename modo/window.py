@@ -224,8 +224,7 @@ class MainWindow(QMainWindow):
             store_dir = private_dir(store_dir)
         self.store = Store(store_dir) if store_dir else Store()
         self.profile_name = "" if private else profile_name(self.store.dir)
-        self.setWindowTitle("MODO · Janela privada" if private else
-                            f"MODO · {self.profile_name}" if self.profile_name else "MODO")
+        self.setWindowTitle(self._title_suffix())
         _WINDOWS.add(self)
         self.session: FocusSession | None = None
         self.tabs: list[Tab] = []
@@ -535,7 +534,7 @@ class MainWindow(QMainWindow):
         if tab in self.mru:
             self.mru.remove(tab)
         self.mru.insert(0, tab)
-        self.setWindowTitle(f"{tab.title()} · MODO")
+        self.setWindowTitle(f"{tab.title()} · {self._title_suffix()}")
         tab.view.setFocus()
         self.sidebar.refresh()
         self._save_timer.start()
@@ -683,7 +682,7 @@ class MainWindow(QMainWindow):
 
     def _on_title_changed(self, tab: Tab) -> None:
         if tab is self.current_tab():
-            self.setWindowTitle(f"{tab.title()} · MODO")
+            self.setWindowTitle(f"{tab.title()} · {self._title_suffix()}")
         if self.sidebar.isVisible():
             self.sidebar.refresh()
 
@@ -1186,6 +1185,11 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # Janelas: perfis e janela privada
     # ------------------------------------------------------------------
+    def _title_suffix(self) -> str:
+        if self.private:
+            return "MODO · Janela privada"
+        return f"MODO · {self.profile_name}" if self.profile_name else "MODO"
+
     def open_window(self, store_dir=None, private: bool = False, url: str | None = None) -> "MainWindow":
         window = MainWindow(url, store_dir=store_dir, private=private)
         window.resize(self.size())
@@ -1286,6 +1290,9 @@ class MainWindow(QMainWindow):
             self._summarize_with_ai(tab, title, text)
             return
         items = RS.summarize(text, 5)
+        if not items:
+            self.toast.show_message("Não consegui separar as frases desta página.")
+            return
         self._show_summary(tab, title, items,
                            f"≈ {RS.reading_minutes(text)} min de leitura · feito no seu computador, nada foi enviado.")
 

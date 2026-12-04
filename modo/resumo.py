@@ -30,7 +30,7 @@ def split_sentences(text: str) -> list[str]:
 
 def summarize(text: str, max_sentences: int = 5) -> list[str]:
     """Escolhe as frases mais representativas, na ordem em que aparecem no texto."""
-    sentences = [s for s in split_sentences(text) if 40 <= len(s) <= 400]
+    sentences = [s for s in split_sentences(text) if 20 <= len(s) <= 400]
     if len(sentences) <= max_sentences:
         return sentences
     words = [w.lower() for w in _WORD.findall(text)]
