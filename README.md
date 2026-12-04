@@ -141,6 +141,15 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 - **Transições curtas** na lateral, na barra de comandos e nos avisos (`animacoes`).
 - **Foco que flui**: se o MODO fechar no meio de uma sessão, ele oferece continuar; avisa 2 minutos antes do fim; e liga o modo leitura sozinho em artigos durante a sessão (`leitura_automatica`).
 
+### Plugins e extensões
+
+Abra com **Ctrl+Shift+E** (ou "Plugins e extensões" na barra de comandos).
+
+- **Plugins do MODO**: estilos e scripts por site (sempre, só no foco ou fora dele), comandos novos na barra de comandos e reações aos momentos da sessão. Quatro exemplos para instalar com um clique.
+- **Extensões do Chrome** (Manifest V3): pelo link da Chrome Web Store, por `.zip`/`.crx` ou por pasta, com as permissões explicadas em português antes de instalar.
+
+Para criar o seu plugin, veja [docs/PLUGINS.md](docs/PLUGINS.md).
+
 ### Mais recursos (0.2.0)
 
 - **Só estes sites**: no Enter, escolha os sites da tarefa; todo o resto ganha a pausa gentil.

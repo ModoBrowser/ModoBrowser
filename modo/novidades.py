@@ -9,6 +9,7 @@ NOTAS = {
         ("Abas que dormem", "Abas paradas liberam memória e acordam quando você volta a elas."),
         ("Barra de comandos mais esperta", "Completa enquanto você digita, faz contas (15% de 230), converte unidades e aceita atalhos: “w foco” busca na Wikipédia."),
         ("Tela dividida e janela flutuante", "Duas páginas lado a lado (Ctrl+Shift+D) ou um vídeo sempre por cima (Ctrl+Shift+P)."),
+        ("Plugins e extensões", "Instale extensões do Chrome ou plugins do MODO que mudam sites, criam comandos e reagem ao foco (Ctrl+Shift+E)."),
         ("Foco que flui", "Se o MODO fechar no meio de uma sessão, ele oferece continuar. Aviso 2 minutos antes do fim e modo leitura automático em artigos."),
     ],
     "0.2.0": [

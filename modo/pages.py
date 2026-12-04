@@ -120,6 +120,7 @@ ATALHOS = {
         ("Salvar em PDF", [["Ctrl", "P"]], None),
         ("Dividir a tela", [["Ctrl", "Shift", "D"]], None),
         ("Janela flutuante", [["Ctrl", "Shift", "P"]], None),
+        ("Plugins e extensões", [["Ctrl", "Shift", "E"]], None),
     ],
     "Focar": [
         ("Modo foco: entrar e sair", [["Ctrl", "Shift", "F"]], None),
