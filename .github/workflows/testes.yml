@@ -38,3 +38,19 @@ jobs:
           QT_QPA_PLATFORM: xcb
           QTWEBENGINE_DISABLE_SANDBOX: "1"
         run: xvfb-run -a -s "-screen 0 1440x900x24" python -m pytest -v -p no:cacheprovider
+
+  # O cofre de senhas usa o do próprio sistema: testa no Windows (DPAPI) e no macOS (Chaves).
+  cofre:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Guardar e ler uma senha no cofre do sistema
+        run: python scripts/testar_cofre.py
