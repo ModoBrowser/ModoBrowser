@@ -105,7 +105,15 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 | `Ctrl+D` | Guarda a página atual em "Ler depois" |
 | `Alt+R` | Modo leitura (aperte de novo para sair) |
 | `Ctrl+T` / `Ctrl+W` | Nova aba / fechar aba |
-| `Ctrl+Tab` | Próxima aba |
+| `Ctrl+Tab` | Aba usada antes desta |
+| `Ctrl+PgDn` / `Ctrl+PgUp` | Próxima / anterior na ordem |
+| `Ctrl+Shift+D` | Dividir a tela |
+| `Ctrl+Shift+P` | Janela flutuante |
+| `Ctrl+F` | Buscar na página |
+| `Ctrl+Shift+T` | Reabrir aba fechada |
+| `Ctrl+P` | Salvar em PDF |
+| `Ctrl+Shift+S` | Sua semana |
+| Botões laterais do mouse | Voltar / avançar |
 | `Alt+←` / `Alt+→` | Voltar / avançar |
 | `Ctrl+R` ou `F5` | Recarregar |
 | `F11` | Tela cheia |
@@ -118,6 +126,20 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 3. Ao abrir um site da lista de distrações, aparece uma tela de pausa com três opções: voltar ao foco, guardar para depois ou liberar por 5 minutos.
 4. Notificações de sites ficam guardadas até o fim da sessão.
 5. **Reflect**: no fim, uma tela mostra onde o tempo foi, quantas distrações você evitou e pergunta "Você fez o que pretendia?". A resposta fica guardada no histórico.
+
+### Navegação fluida (0.3.0)
+
+- **Continua de onde parou**: as abas da última vez voltam ao abrir (`restaurar_abas`). As que você não abrir só carregam quando forem abertas.
+- **Mouse e touchpad**: botões laterais do mouse e deslizar com dois dedos voltam e avançam (`gestos_touchpad`).
+- **Ícones e prévia**: cada aba mostra o ícone do site; passar o mouse mostra uma miniatura da página.
+- **Ctrl+Tab pela ordem de uso** alterna entre as duas últimas abas; `Ctrl+PgDn` e `Ctrl+PgUp` andam pela ordem.
+- **Abas que dormem**: paradas há 15 minutos (`dormir_abas_minutos`), liberam memória e acordam ao serem abertas.
+- **Barra de comandos**: completa enquanto você digita (Tab aceita), faz contas (`15% de 230`, `(3+4)*2`), converte unidades (`10 km em mi`, `37 c em f`) e aceita atalhos de busca (`w foco`, `yt aula`, `gh projeto`, `mapa padaria`, `tr texto`), editáveis em `atalhos_busca`.
+- **Sugestões de busca** opcionais (`sugestoes_busca`, desligadas por padrão porque enviam o que você digita ao buscador).
+- **Carrega antes do clique**: o resultado destacado na barra de comandos começa a carregar antes de você confirmar.
+- **Tela dividida** (`Ctrl+Shift+D`) e **janela flutuante** sempre por cima (`Ctrl+Shift+P`), para um vídeo ou uma aula.
+- **Transições curtas** na lateral, na barra de comandos e nos avisos (`animacoes`).
+- **Foco que flui**: se o MODO fechar no meio de uma sessão, ele oferece continuar; avisa 2 minutos antes do fim; e liga o modo leitura sozinho em artigos durante a sessão (`leitura_automatica`).
 
 ### Mais recursos (0.2.0)
 
