@@ -456,7 +456,7 @@ def highlights_html(theme: str, pages: dict) -> str:
     blocks = []
     for url, page in ordered:
         marks = "".join(
-            f'<li><span>{escape(m["texto"])}</span><a class="x" title="Apagar" '
+            f'<li><span><mark>{escape(m["texto"])}</mark></span><a class="x" title="Apagar" '
             f'href="{a}/marcacao?op=apagar&url={quote(url, safe="")}&texto={quote(m["texto"], safe="")}">×</a></li>'
             for m in page.get("marcas", []))
         blocks.append(f'<section><a class="page" href="{escape(url)}">{escape(page.get("titulo") or url)}</a>'
@@ -472,7 +472,9 @@ a.page {{ font-weight:600; text-decoration:none; }}
 .host {{ font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }}
 ul {{ list-style:none; padding:0; margin:10px 0 0; }}
 li {{ display:flex; gap:10px; align-items:flex-start; padding:6px 0; border-top:1px solid var(--line); }}
-li span {{ flex:1; font:16px/1.5 Georgia, serif; background:linear-gradient(transparent 55%, rgba(232,190,80,.38) 0); }}
+li span {{ flex:1; font:16px/1.6 Georgia, serif; }}
+li mark {{ color:inherit; background:linear-gradient(transparent 50%, rgba(232,190,80,.4) 0);
+          -webkit-box-decoration-break:clone; box-decoration-break:clone; }}
 a.x {{ color:var(--muted); text-decoration:none; padding:0 4px; }}
 </style></head><body><main class="home">
 <div class="eyebrow">Marcações</div>

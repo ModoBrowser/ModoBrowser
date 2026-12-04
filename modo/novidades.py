@@ -1,6 +1,13 @@
 """O que há de novo em cada versão: aparece uma vez depois de atualizar."""
 
 NOTAS = {
+    "0.4.0": [
+        ("Grupos por intenção", "Guarde as abas de uma tarefa com um nome (Ctrl+Shift+G) e reabra tudo depois. Ao fim de uma sessão, o MODO oferece guardar."),
+        ("Perfis", "Trabalho e Pessoal separados: logins, histórico e abas de cada um, em janelas próprias. “Novo perfil” na barra de comandos."),
+        ("Janela privada", "Ctrl+Shift+N abre uma janela que não guarda histórico, cookies nem abas."),
+        ("Resumo da página", "Alt+S resume o texto principal no seu computador, sem enviar nada. Se quiser, ligue o resumo com IA."),
+        ("Marcações", "Selecione um trecho e aperte Ctrl+Shift+H. Ele volta marcado quando você reabre a página, e fica reunido em “Marcações”."),
+    ],
     "0.3.0": [
         ("Continua de onde parou", "Ao abrir, o MODO restaura suas abas. As que você não abrir não carregam, então ele abre rápido."),
         ("Mouse e touchpad", "Os botões laterais do mouse e o deslizar de dois dedos voltam e avançam."),

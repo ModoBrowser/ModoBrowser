@@ -141,6 +141,14 @@ A tela mostra só a página. Todo o resto aparece quando você chama.
 - **Transições curtas** na lateral, na barra de comandos e nos avisos (`animacoes`).
 - **Foco que flui**: se o MODO fechar no meio de uma sessão, ele oferece continuar; avisa 2 minutos antes do fim; e liga o modo leitura sozinho em artigos durante a sessão (`leitura_automatica`).
 
+### Organizar e estudar (0.4.0)
+
+- **Grupos por intenção** (Ctrl+Shift+G): guarda as abas abertas com um nome. Ao fim de uma sessão, o MODO oferece guardar as abas como a intenção. Reabra pela nova aba ou pela barra de comandos ("Abrir grupo: …"); as abas só carregam quando você vai a elas.
+- **Perfis**: "Novo perfil" na barra de comandos cria um perfil (Trabalho, Pessoal…) com logins, histórico, abas e configurações separados, aberto em outra janela. Os perfis ficam em `~/.modo/perfis`.
+- **Janela privada** (Ctrl+Shift+N): cookies e cache só na memória, sem histórico nem abas salvas. Tudo some ao fechar.
+- **Resumo da página** (Alt+S): as frases principais do texto, escolhidas no seu computador, sem enviar nada. Opcional: "Ligar resumo com IA" na barra de comandos usa o Claude com a sua chave da API da Anthropic (o texto da página é enviado só quando você pede o resumo).
+- **Marcações** (Ctrl+Shift+H): destaca o trecho selecionado. Ele volta marcado quando você reabre a página e aparece na tela "Marcações". Em PDFs ainda não funciona.
+
 ### Plugins e extensões
 
 Abra com **Ctrl+Shift+E** (ou "Plugins e extensões" na barra de comandos).
